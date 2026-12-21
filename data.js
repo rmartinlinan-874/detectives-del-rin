@@ -25,6 +25,8 @@ window.GYM = {
     comida: { nombre: "Comida", color: "#be185d" }
   },
 
+  hotel: { nombre: "Hotel", lat: 50.92676, lng: 6.96362 },
+
   lugares: [
     {
       id: "dom", n: 1, nombre: "La Catedral y su plaza", aleman: "Kölner Dom / Domplatte",

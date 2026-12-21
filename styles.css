@@ -149,7 +149,7 @@ textarea.campo-in{min-height:84px}
 .hechopor{display:flex;align-items:center;gap:12px;background:var(--b);padding:10px;font-weight:700;margin:14px 0}
 .hechopor svg{width:48px;height:48px;flex:none}
 .discreto{background:none;border:0;color:var(--gris);text-decoration:underline;font-size:15px;padding:10px 0;min-height:44px}
-.conseguido{position:sticky;bottom:0;padding:10px 0 4px}
+.conseguido{padding:12px 0 4px}
 
 /* Retos, caso, alemán, álbum */
 .cabeza{background:var(--puntos),var(--rojo);color:var(--b);padding:24px 16px 20px}
@@ -225,3 +225,5 @@ textarea.campo-in{min-height:84px}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (min-width:700px){main,.hoja-panel{max-width:680px;margin-inline:auto}#tabs{max-width:680px;margin-inline:auto}.elige{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.espera{flex:none;font-weight:700;background:var(--am);padding:4px 9px}
+#tabs a.avisa:not(.on){background:var(--am);color:var(--n)}

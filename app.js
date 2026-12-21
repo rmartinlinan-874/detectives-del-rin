@@ -75,13 +75,14 @@ function pintarSync(s, n) {
 }
 
 // ---------- Rutas ----------
-const VISTAS = { mapa: vistaMapa, comodines: () => vistaLista("comodines"), viaje: () => vistaLista("viaje"), caso: vistaCaso, album: vistaAlbum, aleman: vistaAleman };
-function ruta() { const h = location.hash.slice(1); return VISTAS[h] ? h : "mapa"; }
+const VISTAS = { mapa: vistaMapa, comodines: () => vistaLista("comodines"), viaje: () => vistaLista("viaje"), caso: vistaCaso, album: vistaAlbum, aleman: vistaAleman, validar: vistaValidar };
+function ruta() { const h = location.hash.slice(1); return VISTAS[h] && (h !== "validar" || perfil?.quien === "papa") ? h : "mapa"; }
 let vistaActual = null;
 function render() {
   if (!perfil) { $("#top").hidden = true; $("#tabs").hidden = true; return vistaBienvenida(); }
   $("#top").hidden = false; $("#tabs").hidden = false;
   pintarCabecera();
+  pintarPestana();
   const r = ruta();
   document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.t === (r === "viaje" ? "comodines" : r)));
   if (vistaActual !== r) { vistaActual = r; window.scrollTo(0, 0); }
@@ -93,12 +94,60 @@ let primeraVez = true;
 function alCambiar() {
   if (!S || !store) return;
   // Si hay una hoja abierta, se repinta ella; la vista de debajo solo si no es el mapa (para no reiniciar el mapa)
+  if (perfil) pintarPestana();
   if (hojaPila.length) { pintarCabecera(); pintarHoja(); if (ruta() !== "mapa") render(); else actualizarListaMapa(); }
   else if (ruta() === "mapa" && mapa) { pintarCabecera(); actualizarListaMapa(); }
   else render();
   comprobarPredicciones();
   comprobarHitos(primeraVez);
   primeraVez = false;
+}
+
+// ---------- Monedas: ellas las piden, el organizador las concede ----------
+const pedido = id => (!hecho(id) && S.solicitudes[id] && !S.solicitudes[id].no) ? S.solicitudes[id] : null;
+const rechazado = id => (!hecho(id) && S.solicitudes[id]?.no) ? S.solicitudes[id] : null;
+const pendientes = () => Object.keys(S.solicitudes).filter(id => RETOS[id] && pedido(id)).sort((a, b) => S.solicitudes[a].at - S.solicitudes[b].at);
+function pedir(id, extra) { store.escribir("solicitudes", id, { by: perfil.quien, at: Date.now(), ...extra }); }
+function conceder(id) {
+  const p = S.solicitudes[id] || {}, d = { by: p.by || "dos", at: Date.now() };
+  if (p.resp) d.resp = p.resp;
+  if (p.nota) d.nota = p.nota;
+  store.escribir("hechos", id, d);
+  if (S.solicitudes[id]) store.escribir("solicitudes", id, null);
+  const c = RETOS[id].r.c; vibrar(60); lluviaMonedas(); toast(`+${c} moneda${c > 1 ? "s" : ""} para el equipo`);
+}
+function rechazar(id) { store.escribir("solicitudes", id, { ...S.solicitudes[id], no: Date.now() }); toast("Les aparecerá para que lo intenten otra vez"); }
+// Validar en el móvil de ellas: sirve en el avión o si no hay conexión
+function pedirPin(fn) {
+  modal(`<h2>PIN del organizador</h2><form id="fval"><input class="campo-in" id="pval" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN" style="text-align:center;font-size:28px;letter-spacing:10px"><button class="boton oro ancho" style="margin-top:12px">Dar las monedas</button></form><button class="discreto" data-ok>Cancelar</button>`);
+  $("#pval").focus();
+  $("#fval").onsubmit = e => { e.preventDefault(); if ($("#pval").value === (cfg().pin || PIN_INICIAL)) { $("#modal").hidden = true; fn(); } else { vibrar(200); toast("PIN incorrecto"); $("#pval").value = ""; } };
+}
+let avisados = null;
+function pintarPestana() {
+  const org = perfil?.quien === "papa", a = document.querySelector("#tabs a:last-child"), n = org ? pendientes().length : 0;
+  a.dataset.t = org ? "validar" : "aleman"; a.setAttribute("href", "#" + a.dataset.t);
+  a.lastChild.textContent = org ? `Validar${n ? ` (${n})` : ""}` : "Alemán";
+  a.classList.toggle("avisa", n > 0);
+  if (!org) { avisados = null; return; }
+  const ids = pendientes(), nuevos = avisados ? ids.filter(i => !avisados.includes(i)) : []; avisados = ids;
+  if (nuevos.length) { vibrar([80, 60, 80]); toast(`Piden monedas: ${RETOS[nuevos[0]].r.titulo}`); }
+}
+function vistaValidar() {
+  const ids = pendientes();
+  $("#view").innerHTML = `<div class="cabeza"><h1>Validar retos</h1><p>${ids.length ? "Ellas dicen que lo han conseguido. Tú decides." : "No hay nada pendiente. También puedes abrir cualquier reto y dar las monedas directamente."}</p></div>
+    <div class="grupo">${ids.map(id => { const { r, lugar, grupo } = RETOS[id], p = S.solicitudes[id], fs = Object.values(S.fotos).filter(f => f.reto === id);
+      return `<div class="caja"><div class="fila" style="flex-wrap:nowrap">${p.by === "dos" ? "" : av(p.by, 48)}<div><p class="kicker">${esc(lugar ? lugar.nombre : grupo)} · ${esc(hora(p.at))}</p><h3 style="margin:0">${esc(r.titulo)}</h3></div></div>
+        ${p.resp ? `<p><b>Respuesta:</b> ${esc(p.resp)}</p>` : ""}${p.nota ? `<p><b>Nota:</b> ${esc(p.nota)}/10</p>` : ""}
+        ${r.partes.filter(x => x.a).map(x => `<p style="font-size:15px"><b>Solución (${esc(x.nivel)}):</b> ${esc(x.a)}</p>`).join("")}
+        ${fs.length ? `<div class="fotos">${fs.map(f => `<img src="${f.thumb}" alt="Foto del reto">`).join("")}</div>` : ""}
+        <button class="boton oro ancho" data-si="${id}" style="margin-top:8px">Dar ${r.c} moneda${r.c > 1 ? "s" : ""}</button>
+        <div class="fila" style="margin-top:8px"><button class="boton claro" data-no="${id}">Todavía no</button><button class="discreto" data-r="${id}">Ver el reto</button></div></div>`; }).join("")}
+      <p style="margin-top:18px"><a href="#aleman">Ver el mini-diccionario de alemán</a></p></div>`;
+  const v = $("#view");
+  v.querySelectorAll("[data-si]").forEach(b => b.onclick = () => conceder(b.dataset.si));
+  v.querySelectorAll("[data-no]").forEach(b => b.onclick = () => rechazar(b.dataset.no));
+  v.querySelectorAll("[data-r]").forEach(b => b.onclick = () => abrirReto(b.dataset.r));
 }
 
 // ---------- Bienvenida ----------
@@ -116,12 +165,11 @@ function vistaBienvenida() {
     v.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { quienTmp = b.dataset.q; elegido = S.jugadoras[quienTmp]?.avatar ?? null; vistaBienvenida(); });
     return;
   }
-  if (quienTmp === "papa" && lsGet("gym.org", false)) { perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); return; }
   if (quienTmp === "papa") {
-    v.innerHTML = `<section class="portada"><h1>Organizador</h1><p>Escribe el PIN. Solo hace falta la primera vez en cada móvil.</p>
+    v.innerHTML = `<section class="portada"><h1>Organizador</h1><p>Escribe el PIN. Desde aquí das las monedas y eliges el premio.</p>
       <form id="fpin" class="pin"><input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"></form>
       <div class="fila"><button class="boton oro" id="okpin">Entrar</button><button class="boton claro" id="volver">Volver</button></div></section>`;
-    const ok = () => { if ($("#pin").value === (cfg().pin || PIN_INICIAL)) { lsSet("gym.org", true); perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); } else { toast("PIN incorrecto"); vibrar(200); } };
+    const ok = () => { if ($("#pin").value === (cfg().pin || PIN_INICIAL)) { perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); } else { toast("PIN incorrecto"); vibrar(200); } };
     $("#fpin").onsubmit = e => { e.preventDefault(); ok(); };
     $("#okpin").onclick = ok; $("#volver").onclick = () => { quienTmp = null; vistaBienvenida(); };
     $("#pin").focus();
@@ -191,8 +239,8 @@ function montarMapa() {
   try {
     mapa = L.map(el, { zoomControl: false, attributionControl: true }).setView([50.9365, 6.9580], 14);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapa);
-    const h = lsGet("gym.hotel", null); // solo en este móvil
-    if (h) L.marker(h, { icon: L.divIcon({ className: "", html: `<div class="pin-lugar hotel"><b>H</b></div>`, iconSize: [34, 34], iconAnchor: [17, 34] }) }).addTo(mapa).bindTooltip("Hotel");
+    const h = [G.hotel.lat, G.hotel.lng];
+    L.marker(h, { icon: L.divIcon({ className: "", html: `<div class="pin-lugar hotel"><b>H</b></div>`, iconSize: [34, 34], iconAnchor: [17, 34] }) }).addTo(mapa).bindTooltip("Hotel");
     G.lugares.forEach(l => {
       l.puntos.forEach((p, i) => {
         const m = L.marker(p, { icon: iconoLugar(l) }).addTo(mapa);
@@ -200,7 +248,7 @@ function montarMapa() {
         (marcadores[l.id] = marcadores[l.id] || []).push(m);
       });
     });
-    const b = L.latLngBounds(G.lugares.flatMap(l => l.puntos).concat(h ? [h] : []));
+    const b = L.latLngBounds(G.lugares.flatMap(l => l.puntos).concat([h]));
     mapa.fitBounds(b, { padding: [24, 24] });
     if (posicion) dibujarYo();
   } catch (e) { console.warn(e); el.innerHTML = `<div class="sinmapa">No se ha podido cargar el mapa.</div>`; }
@@ -307,7 +355,7 @@ function filaReto(r) {
   return `<button class="reto ${h ? "hecho" : ""}" data-r="${r.id}">
     <span class="txt"><span><span class="chip">${T.nombre}</span>${r.opcional ? `<span class="chip gris">Opcional</span>` : ""}${r.dentro ? `<span class="chip gris">Dentro</span>` : ""}</span>
     <span class="tit">${esc(r.titulo)}</span></span>
-    ${h ? `<span class="check">Hecho</span>` : `<span class="vale"><span class="moneda"></span>${r.c}</span>`}
+    ${h ? `<span class="check">Hecho</span>` : pedido(r.id) ? `<span class="espera">Pedido</span>` : `<span class="vale"><span class="moneda"></span>${r.c}</span>`}
   </button>`;
 }
 
@@ -327,7 +375,7 @@ function hojaLugar(c, { id }) {
   const vm = c.querySelector("[data-caso]"); if (vm) vm.onclick = () => abrirHoja({ tipo: "mensaje", id: vm.dataset.caso });
 }
 
-let desvelado = {}; // "id:i:a" / "id:i:p"
+let desvelado = {}; // pistas abiertas
 let borrador = {};  // respuestas a medio escribir por reto
 function hojaReto(c, { id }) {
   const { r, lugar, grupo } = RETOS[id];
@@ -346,14 +394,14 @@ function hojaReto(c, { id }) {
   }
   r.partes.forEach((p, i) => {
     const mia = MI_NIVEL[yo] === p.nivel;
-    const ka = `${id}:${i}:a`, kp = `${id}:${i}:p`;
-    const verA = desvelado[ka] || h;
+    const kp = `${id}:${i}:p`;
+    const verA = h || yo === "papa"; // ellas ven la solución al recibir las monedas
     html += `<div class="parte ${mia ? "mia" : ""}"><div class="nivel">${esc(p.nivel)}${mia ? " · tu parte" : ""}</div><p>${esc(p.q)}</p>
-      <div class="mini">${p.pista && !desvelado[kp] ? `<button data-pista="${kp}">Pista</button>` : ""}${p.a && !verA ? `<button data-resp="${ka}">Ver respuesta</button>` : ""}</div>
+      <div class="mini">${p.pista && !desvelado[kp] ? `<button data-pista="${kp}">Pista</button>` : ""}</div>
       ${p.pista && desvelado[kp] ? `<div class="desvela pista">Pista: ${esc(p.pista)}</div>` : ""}
       ${p.a && verA ? `<div class="desvela">Respuesta: ${esc(p.a)}</div>` : ""}
-      ${p.respuestaLibre && !h ? `<label class="campo" for="resp-${id}">Vuestra respuesta</label><input class="campo-in" id="resp-${id}" value="${esc(b.resp || "")}" autocomplete="off">` : ""}
-      ${p.nota && !h ? `<label class="campo">Nota del 1 al 10</label><div class="nota">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-nota="${n}" class="${b.nota === n ? "sel" : ""}">${n}</button>`).join("")}</div>` : ""}
+      ${p.respuestaLibre && !p.a && !r.partes.some(q => q.a) && !h && !pedido(id) && yo !== "papa" ? `<label class="campo" for="resp-${id}">Vuestra respuesta</label><input class="campo-in" id="resp-${id}" value="${esc(b.resp || "")}" autocomplete="off">` : ""}
+      ${p.nota && !h && !pedido(id) && yo !== "papa" ? `<label class="campo">Nota del 1 al 10</label><div class="nota">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-nota="${n}" class="${b.nota === n ? "sel" : ""}">${n}</button>`).join("")}</div>` : ""}
     </div>`;
   });
   if (r.predicciones) html += bloquePredicciones();
@@ -367,16 +415,22 @@ function hojaReto(c, { id }) {
   }
   if (h) {
     const quien = h.by;
-    html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : AV.svg(avatarDe("irene"), 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : "Marcado por " + (NOMBRES[quien] || "el equipo")} · ${esc(hora(h.at))}${h.resp ? `<br>Respuesta: ${esc(h.resp)}` : ""}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>
+    html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : AV.svg(avatarDe("irene"), 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : (NOMBRES[quien] || "El equipo")} · ${esc(hora(h.at))}${h.resp ? `<br>Respuesta: ${esc(h.resp)}` : ""}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>
       <div class="caja historia"><h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p></div>${lugar ? avisoCaso(lugar.id) : ""}
-      <button class="discreto" id="desmarcar">Desmarcar este reto</button>`;
-  } else if (!r.predicciones) {
-    html += `<div class="conseguido"><button class="boton oro ancho" id="hecho">¡Conseguido! +${r.c} moneda${r.c > 1 ? "s" : ""}</button></div>`;
+      ${yo === "papa" ? `<button class="discreto" id="desmarcar">Quitar estas monedas</button>` : ""}`;
+  } else if (yo === "papa") {
+    html += `<div class="conseguido"><button class="boton oro ancho" id="dar">Dar ${r.c} moneda${r.c > 1 ? "s" : ""}</button>${pedido(id) ? `<button class="boton claro ancho" id="nodar" style="margin-top:8px">Todavía no</button>` : ""}</div>`;
+  } else {
+    const p = pedido(id), no = rechazado(id);
+    if (no) html += `<div class="caja aviso"><b>Todavía no.</b> El organizador quiere que lo intentéis otra vez.</div>`;
+    if (p) html += `<div class="caja historia"><h3>Monedas pedidas</h3><p>Llegarán cuando el organizador lo valide.</p>${p.resp ? `<p>Vuestra respuesta: ${esc(p.resp)}</p>` : ""}</div><button class="boton claro ancho" id="validarAqui">Validar en este móvil con el PIN</button>`;
+    else if (!r.predicciones) html += `${r.partes.some(q => q.a) ? `<label class="campo" for="resp-${id}">Vuestra respuesta</label><textarea class="campo-in" id="resp-${id}" maxlength="300" placeholder="Escribidla o decídsela en persona">${esc(b.resp || "")}</textarea>` : ""}
+      <div class="conseguido"><button class="boton oro ancho" id="hecho">Conseguido: pedir ${r.c} moneda${r.c > 1 ? "s" : ""}</button></div>`;
   }
   c.innerHTML = html;
 
   const vm = c.querySelector("[data-caso]"); if (vm) vm.onclick = () => abrirHoja({ tipo: "mensaje", id: vm.dataset.caso });
-  c.querySelectorAll("[data-pista],[data-resp]").forEach(x => x.onclick = () => { desvelado[x.dataset.pista || x.dataset.resp] = 1; pintarHoja(); });
+  c.querySelectorAll("[data-pista]").forEach(x => x.onclick = () => { desvelado[x.dataset.pista] = 1; pintarHoja(); });
   c.querySelectorAll("[data-nota]").forEach(x => x.onclick = () => { borrador[id] = { ...(borrador[id] || {}), nota: +x.dataset.nota }; pintarHoja(); });
   const ri = c.querySelector(`#resp-${CSS.escape(id)}`); if (ri) ri.oninput = () => { borrador[id] = { ...(borrador[id] || {}), resp: ri.value }; };
   c.querySelectorAll("[data-hablar]").forEach(x => x.onclick = () => hablar(x.dataset.hablar));
@@ -384,16 +438,17 @@ function hojaReto(c, { id }) {
   c.querySelectorAll("[data-foto]").forEach(x => x.onclick = () => abrirHoja({ tipo: "foto", id: x.dataset.foto }));
   const bh = c.querySelector("#hecho");
   if (bh) bh.onclick = () => {
-    const d = { by: yo, at: Date.now() };
-    if (b.resp) d.resp = b.resp.slice(0, 300);
-    if (b.nota) d.nota = b.nota;
-    store.escribir("hechos", id, d);
-    delete borrador[id];
-    vibrar(60); lluviaMonedas();
-    toast(`+${r.c} moneda${r.c > 1 ? "s" : ""} para Las Detectives del Rin`);
+    const x = borrador[id] || {}, d = {};
+    if (x.resp?.trim()) d.resp = x.resp.trim().slice(0, 300);
+    if (x.nota) d.nota = x.nota;
+    document.activeElement?.blur(); delete borrador[id];
+    pedir(id, d); vibrar(60); toast("Monedas pedidas");
   };
+  const va = c.querySelector("#validarAqui"); if (va) va.onclick = () => pedirPin(() => conceder(id));
+  const da = c.querySelector("#dar"); if (da) da.onclick = () => conceder(id);
+  const nd = c.querySelector("#nodar"); if (nd) nd.onclick = () => rechazar(id);
   const dm = c.querySelector("#desmarcar");
-  if (dm) dm.onclick = () => confirmar("¿Desmarcar este reto? Se quitan sus monedas (las fotos se quedan).", "Desmarcar", () => store.escribir("hechos", id, null));
+  if (dm) dm.onclick = () => confirmar("¿Quitar las monedas de este reto? Las fotos se quedan.", "Quitar", () => store.escribir("hechos", id, null));
 }
 
 // ---------- Predicciones secretas ----------
@@ -431,8 +486,8 @@ function bloquePredicciones() {
   return h;
 }
 function comprobarPredicciones() {
-  if (S.predicciones.irene && S.predicciones.julia && !hecho("vi-predicciones") && perfil && perfil.quien !== "papa")
-    store.escribir("hechos", "vi-predicciones", { by: "dos", at: Date.now() });
+  if (S.predicciones.irene && S.predicciones.julia && !hecho("vi-predicciones") && !S.solicitudes["vi-predicciones"] && perfil && perfil.quien !== "papa")
+    store.escribir("solicitudes", "vi-predicciones", { by: "dos", at: Date.now() });
 }
 
 // ---------- Fotos ----------
@@ -754,7 +809,7 @@ function hojaAjustes(c) {
     <p style="margin-top:8px">Este móvil: <b>${NOMBRES[yo]}</b></p>
     <p class="estado"><span class="sync ${est}"></span>${txtEstado}${pen ? ` · ${pen} cambio${pen > 1 ? "s" : ""} pendiente${pen > 1 ? "s" : ""}` : ""}</p>
     <div class="fila">${yo !== "papa" ? `<button class="boton claro" id="cambiarAv">Cambiar mi cara</button>` : ""}<button class="boton claro" id="cambiarQuien">Cambiar de persona</button></div></div>
-    <div class="caja"><h3>Cómo funciona</h3><p>Sois un solo equipo. ${est === "local" ? "De momento cada móvil lleva su propia cuenta. " : "Lo que marca una aparece en el móvil de la otra. "}No hay orden ni horario: abrid un lugar cuando estéis allí y haced los retos que queráis. Las pistas no restan nada. Con ${k.umbral} monedas llegáis a la caja fuerte, y para abrirla hacen falta los dos móviles.</p></div>`;
+    <div class="caja"><h3>Cómo funciona</h3><p>Sois un solo equipo. ${est === "local" ? "De momento cada móvil lleva su propia cuenta. " : "Lo que marca una aparece en el móvil de la otra. "}No hay orden ni horario: abrid un lugar cuando estéis allí y haced los retos que queráis. Cuando consigáis un reto, pedid las monedas y el organizador os las dará. Las pistas no restan nada. Con ${k.umbral} monedas llegáis a la caja fuerte, y para abrirla hacen falta los dos móviles.</p></div>`;
   if (yo === "papa") {
     h += `<h2>Organizador</h2>
       <div class="caja"><h3>Premio de la caja fuerte</h3>
@@ -770,16 +825,9 @@ function hojaAjustes(c) {
       <p style="font-size:14px;color:var(--gris)">Aquí ves todas las respuestas y las dos mitades de los retos a dos.</p>
       <button class="discreto" id="borrarTodo">Borrar todo el progreso (para empezar de cero)</button></div>`;
   }
-  h += `<div class="caja"><h3>Hotel en el mapa</h3><p>Se guarda solo en este móvil. Pulsa cuando estéis en el hotel.</p><button class="boton claro" id="hotelAqui">${lsGet("gym.hotel", null) ? "Quitar el hotel" : "Marcar mi ubicación como hotel"}</button></div>`;
   c.innerHTML = h + `</div>`;
   const ca = $("#cambiarAv"); if (ca) ca.onclick = () => { cerrarHoja(); quienTmp = yo; elegido = avatarDe(yo); perfil = null; lsSet("gym.perfil", null); render(); };
   $("#cambiarQuien").onclick = () => confirmar("¿Cambiar quién lleva este móvil? El progreso del equipo no se pierde.", "Cambiar", () => { perfil = null; lsSet("gym.perfil", null); cerrarHoja(); });
-  const bh = $("#hotelAqui"); if (bh) bh.onclick = () => {
-    if (lsGet("gym.hotel", null)) { lsSet("gym.hotel", null); toast("Hotel quitado del mapa"); }
-    else if (!posicion) { toast("Activa antes la ubicación en el mapa"); return; }
-    else { lsSet("gym.hotel", posicion); toast("Hotel marcado en tu mapa"); }
-    mapa = null; pintarHoja();
-  };
   if (yo === "papa") {
     $("#guardarCfg").onclick = () => {
       const umb = Math.max(5, Math.min(TOTAL, parseInt($("#pUmb").value, 10) || G.umbral));
@@ -794,7 +842,7 @@ function hojaAjustes(c) {
     $("#probarCofre").onclick = () => abrirHoja({ tipo: "cofre", id: "c" });
     $("#togglePred").onclick = () => store.escribir("config", "general", { ...(S.config.general || {}), abrirPredicciones: !k.abrirPredicciones });
     $("#borrarTodo").onclick = () => confirmar("Se borran todos los retos hechos, fotos y predicciones de los dos móviles. No se puede deshacer.", "Borrar todo", () => {
-      ["hechos", "fotos", "predicciones"].forEach(col => Object.keys(S[col]).forEach(id => store.escribir(col, id, null)));
+      ["hechos", "solicitudes", "fotos", "predicciones"].forEach(col => Object.keys(S[col]).forEach(id => store.escribir(col, id, null)));
       toast("Progreso borrado");
     });
   }

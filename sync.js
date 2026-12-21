@@ -14,7 +14,7 @@ try {
 const EQUIPO = (() => { try { return localStorage.getItem(LS_EQ); } catch { return null; } })();
 const COMPARTIR = !!(FIREBASE_CONFIG && EQUIPO);
 
-const COLS = ["hechos", "fotos", "jugadoras", "config", "predicciones"];
+const COLS = ["hechos", "solicitudes", "fotos", "jugadoras", "config", "predicciones"];
 const LS_STATE = "gym.state.v1";
 const LS_OUT = "gym.outbox.v1";
 
