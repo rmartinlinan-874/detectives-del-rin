@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Las Detectives del Rin</title>
+<meta name="claude:search" content="Gymkana cooperativa para el móvil por una ciudad alemana: un mapa con lugares, retos de observación, fotos, acertijos y palabras en alemán que suman monedas a un marcador común hasta abrir un cofre final. Estilo ilustrado de detectives, con avatares dibujados, álbum de fotos y diploma.">
+<meta name="description" content="Gymkana cooperativa por Colonia: retos por lugar, monedas compartidas y un cofre final.">
+<meta name="theme-color" content="#12355b">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="top" hidden>
+  <button id="yo" class="avatares" aria-label="Ajustes y jugadoras"></button>
+  <div class="marcador">
+    <div class="equipo">Las Detectives del Rin</div>
+    <div class="barra" role="progressbar" aria-label="Monedas para el cofre"><i id="barra"></i></div>
+  </div>
+  <button id="monedas" class="monedas" aria-label="Monedas del equipo"><span class="moneda"></span><b id="nmon">0</b></button>
+  <span id="sync" class="sync" title="Sincronización"></span>
+</header>
+
+<main id="view" tabindex="-1">
+  <p class="cargando">Cargando la gymkana…</p>
+</main>
+
+<nav id="tabs" hidden>
+  <a href="#mapa" data-t="mapa"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 2.2 6 2v11.6l-6-2V6.2Z"/></svg>Mapa</a>
+  <a href="#comodines" data-t="comodines"><svg viewBox="0 0 24 24"><path d="M12 2 14.9 8.6 22 9.3l-5.4 4.8L18.2 21 12 17.3 5.8 21l1.6-6.9L2 9.3l7.1-.7L12 2Z"/></svg>Comodines</a>
+  <a href="#viaje" data-t="viaje"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5V18l-2 1.5V21l3.5-1 3.5 1v-1.5L13 18v-5l8 2.5Z"/></svg>Viaje</a>
+  <a href="#album" data-t="album"><svg viewBox="0 0 24 24"><path d="M4 5h3l2-2h6l2 2h3a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm8 3.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm0 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z"/></svg>Álbum</a>
+  <a href="#aleman" data-t="aleman"><svg viewBox="0 0 24 24"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/></svg>Alemán</a>
+</nav>
+
+<div id="hoja" class="hoja" hidden>
+  <div class="hoja-fondo" data-cerrar></div>
+  <section class="hoja-panel" role="dialog" aria-modal="true">
+    <div class="hoja-barra"><button class="atras" id="hojaAtras" aria-label="Atrás">‹</button><button class="cerrar" data-cerrar aria-label="Cerrar">×</button></div>
+    <div id="hojaCuerpo" class="hoja-cuerpo"></div>
+  </section>
+</div>
+
+<div id="modal" class="modal" hidden><div class="modal-caja" id="modalCaja"></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileGal" accept="image/*" hidden>
+
+<script src="data.js"></script>
+<script src="avatars.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
