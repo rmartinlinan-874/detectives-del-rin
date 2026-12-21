@@ -2,26 +2,27 @@
 // históricos y las leyendas de verdad están en data.js.
 //
 // Cada lugar guarda un mensaje cifrado (César) y una letra. Se abre al hacer un reto allí.
+// Ellas deducen la clave con la pista y descifran a mano la palabra marcada ("busca", sin tildes).
 // "clave" es cuántas letras se ha desplazado el mensaje; "pista" ayuda a deducirla.
 window.CASO = {
   palabra: "DOMSTADT",
   intro: "Alguien firma como H. y sabe que venís a Colonia. Ha dejado un mensaje cifrado en cada lugar. Haced un reto allí, el que queráis, y el mensaje será vuestro.",
   mensajes: {
-    dom: { letra: "D", clave: 3, pista: "Tantas como coronas hay en el escudo de Colonia.",
+    dom: { letra: "D", clave: 3, busca: "TRABAJO", pista: "Tantas como coronas hay en el escudo de Colonia.",
       texto: "TRABAJO DE NOCHE. VI LA GRÚA OLVIDADA EN LO ALTO DE LA TORRE DURANTE CUATRO SIGLOS. A MÍ NO ME VIO NADIE." },
-    puente: { letra: "O", clave: 4, pista: "Tantas como jinetes de bronce vigilan el puente.",
+    puente: { letra: "O", clave: 4, busca: "CANDADO", pista: "Tantas como jinetes de bronce vigilan el puente.",
       texto: "AQUÍ TODO EL MUNDO DEJA SU NOMBRE EN UN CANDADO. YO NUNCA HE DEJADO EL MÍO." },
-    altstadt: { letra: "M", clave: 11, pista: "Tantas como llamas negras tiene el escudo de Colonia.",
+    altstadt: { letra: "M", clave: 11, busca: "GUISANTES", pista: "Tantas como llamas negras tiene el escudo de Colonia.",
       texto: "UNA NOCHE ALGUIEN TIRÓ GUISANTES POR LA ESCALERA. TODOS SE MARCHARON. YO ME ESCONDÍ." },
-    heinzels: { letra: "S", clave: 12, pista: "La hora a la que empieza el año nuevo.",
+    heinzels: { letra: "S", clave: 12, busca: "NINGUNO", pista: "La hora a la que empieza el año nuevo.",
       texto: "DICEN QUE YA NO QUEDA NINGUNO. LUEGO VENDEN NUESTRA CARA EN CADA PUESTO." },
-    rin: { letra: "T", clave: 6, pista: "Tantas como países toca el Rin.",
+    rin: { letra: "T", clave: 6, busca: "HISTORIAS", pista: "Tantas como países toca el Rin.",
       texto: "EL RÍO SE LLEVA LOS BARCOS Y TRAE LAS HISTORIAS. YO SIEMPRE ME QUEDO EN ESTA ORILLA." },
-    puerto: { letra: "A", clave: 17, pista: "Tantas como pisos tiene una de las grúas gigantes.",
+    puerto: { letra: "A", clave: 8, busca: "SACOS", pista: "Tantas como letras tiene KRANHAUS, el nombre de las casas grúa.",
       texto: "ANTES AQUÍ SE DESCARGABAN SACOS TODA LA NOCHE. NADIE CONTABA CUÁNTOS LLEVABA YO." },
-    "4711": { letra: "D", clave: 13, pista: "Sumad las cifras del número de la casa.",
+    "4711": { letra: "D", clave: 13, busca: "FAMOSO", pista: "Sumad las cifras del número de la casa.",
       texto: "UN NÚMERO EN UNA PUERTA ACABÓ SIENDO MÁS FAMOSO QUE UN REY. YO SOLO TENGO UNA LETRA." },
-    romanos: { letra: "T", clave: 9, pista: "En números romanos se escribe IX.",
+    romanos: { letra: "T", clave: 9, busca: "CAPAS", pista: "Sumad VII y II, como harían los romanos.",
       texto: "LAS CIUDADES CRECEN POR CAPAS. BAJO VUESTROS PIES HAY OTRA COLONIA. YO LAS CONOZCO TODAS." }
   },
   final: "Domstadt. La ciudad de la catedral. Así la llaman los que viven aquí, y ahora vosotras también.\n\nMe habéis encontrado. La H es de Heinzelmännchen. Cuando los demás se fueron, yo me quedé a terminar el trabajo. Sigo aquí: arreglo lo que nadie ve y me voy antes de que amanezca.\n\nGuardadme el secreto. Y no tiréis guisantes.\n\nH.",

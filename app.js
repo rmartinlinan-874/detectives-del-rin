@@ -643,8 +643,8 @@ function vistaCaso() {
     <div class="grupo">
     ${fin ? `<div class="caja historia"><div class="manus">${esc(CASO.final)}</div></div>` : n >= 4 ? `<form id="fpal" class="caja"><label class="campo" for="palabra" style="margin-top:0">¿Qué palabra alemana forman las 8 letras?</label><input class="campo-in" id="palabra" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="boton oro ancho" style="margin-top:10px">Resolver el caso</button></form>` : `<p>Con 4 letras ya podéis intentar adivinar la palabra. No hace falta ir a los 8 lugares.</p>`}
     <h2>Mensajes</h2>${G.lugares.map(l => { const t = tieneMensaje(l.id), d = descifrado(l.id);
-      return `<button class="reto ${d ? "hecho" : ""}" ${t ? `data-caso="${l.id}"` : `data-lug="${l.id}"`}><span class="num">${l.n}</span><span class="txt"><b>${esc(l.nombre)}</b><br><span style="color:var(--gris);font-size:15px">${d ? "Descifrado" : t ? "Mensaje cifrado: toca para abrirlo" : "Haced un reto aquí para conseguirlo"}</span></span></button>`; }).join("")}
-    <h2>Señales</h2>${vis.map(x => `<div class="caja"><p class="kicker">${esc(x.titulo)} · ${esc(x.cuando)}</p><div class="manus">${esc(x.texto)}</div></div>`).join("")}
+      return `<button class="reto ${d ? "hecho" : ""}" ${t ? `data-caso="${l.id}"` : `data-lug="${l.id}"`}><span class="num">${l.n}</span><span class="txt"><b>${esc(l.nombre)}</b><br><span style="color:var(--gris);font-size:15px">${d ? "Descifrado" : t ? org ? "Ver la solución" : "Mensaje cifrado: toca para abrirlo" : "Haced un reto aquí para conseguirlo"}</span></span></button>`; }).join("")}
+    <h2>Señales</h2><p>Mensajes extra de H. que saltan al abrir la app en ciertos momentos del viaje. No hacen falta para resolver el caso.</p>${vis.map(x => `<div class="caja"><p class="kicker">${esc(x.titulo)} · ${esc(x.cuando)}</p><div class="manus">${esc(x.texto)}</div></div>`).join("")}
     ${prox ? `<p>Próxima señal: ${esc(prox.cuando)}.</p>` : ""}
     <p style="color:var(--gris);font-size:14px">H. es un personaje inventado para este juego. No hay nada suyo pintado de verdad en la calle.</p></div>`;
   $("#view").querySelectorAll("[data-caso]").forEach(b => b.onclick = () => abrirHoja({ tipo: "mensaje", id: b.dataset.caso }));
@@ -655,30 +655,41 @@ function vistaCaso() {
     i.blur(); vibrar([60, 60, 200]); store.escribir("hechos", "caso-palabra", { by: perfil.quien, at: Date.now() }); window.scrollTo(0, 0); confeti();
   };
 }
-let dial = {};
 function hojaMensaje(c, { id }) {
-  const m = CASO.mensajes[id], d = descifrado(id), cif = cesar(m.texto, m.clave);
-  if (d) {
-    c.innerHTML = `<p class="kicker">${esc(LUG(id).nombre)}</p><h2>Mensaje descifrado</h2><div class="caja historia"><div class="manus">${esc(m.texto)}\n\nH.</div></div>
-      <p>Vuestra letra:</p><div class="big">${m.letra}</div>`;
+  const m = CASO.mensajes[id], cab = `<p class="kicker">${esc(LUG(id).nombre)}</p>`;
+  const org = perfil.quien === "papa";
+  if (descifrado(id) || org) {
+    c.innerHTML = `${cab}<h2>${org && !descifrado(id) ? "Solución del mensaje" : "Mensaje descifrado"}</h2><div class="caja historia"><div class="manus">${esc(m.texto)}\n\nH.</div></div>
+      ${org ? `<p><b>Pista:</b> ${esc(m.pista)}<br><b>Clave:</b> ${m.clave}<br><b>Palabra que tienen que descifrar:</b> ${esc(m.busca)}</p>` : ""}
+      <p>${org ? "La letra que consiguen:" : "Vuestra letra:"}</p><div class="big">${m.letra}</div>`;
     return;
   }
-  const n = dial[id] || 0;
-  c.innerHTML = `<p class="kicker">${esc(LUG(id).nombre)}</p><h2>Mensaje cifrado</h2>
-    <p>Cada letra se ha movido unos cuantos puestos en el alfabeto. Girad la clave hasta que se pueda leer. Julio César escribía así a sus generales.</p>
-    <div class="cifra" id="cifra"></div><div class="dial-n" id="dn"></div>
-    <div class="dial"><button data-d="-1" aria-label="Bajar la clave">−</button><input type="range" id="rg" min="0" max="25" value="${n}" aria-label="Clave"><button data-d="1" aria-label="Subir la clave">+</button></div>
-    <div class="mini" style="margin-top:14px"><button id="pc">Pista</button></div><div id="pt"></div>
-    <button class="boton oro ancho" id="leo" style="margin-top:14px">Ya se lee</button>`;
-  const pon = v => { v = Math.max(0, Math.min(25, v)); dial[id] = v; $("#rg").value = v; $("#dn").textContent = v; $("#cifra").textContent = cesar(cif, -v); };
-  pon(n);
-  $("#rg").oninput = e => pon(+e.target.value);
-  c.querySelectorAll("[data-d]").forEach(b => b.onclick = () => pon(dial[id] + +b.dataset.d));
-  $("#pc").onclick = () => { $("#pt").innerHTML = `<div class="desvela pista">${esc(m.pista)}</div>`; };
-  $("#leo").onclick = () => {
-    if (dial[id] !== m.clave) { vibrar(120); toast("Todavía no se entiende. Seguid girando."); return; }
-    document.activeElement?.blur(); vibrar([60, 60, 60]); store.escribir("hechos", "caso-" + id, { by: perfil.quien, at: Date.now() });
+  // La palabra que buscan va marcada dentro del mensaje cifrado
+  const cif = esc(cesar(m.texto, m.clave)).replace(cesar(m.busca, m.clave), x => `<mark>${x}</mark>`);
+  c.innerHTML = `${cab}<h2>Mensaje cifrado</h2><div class="cifra">${cif}</div>
+    <div class="caja"><h3>La clave es un número</h3><p style="font-size:18px">${esc(m.pista)}</p></div>
+    <p>H. ha adelantado cada letra ese número de puestos en el alfabeto. Contad hacia atrás para recuperar la original. Si la clave fuera 2, una C sería en realidad una A. Al llegar a la A, seguid por la Z.</p>
+    <div class="abc" aria-label="Alfabeto sin eñe">${[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(x => `<span>${x}</span>`).join("")}</div>
+    <form id="fmsg"><label class="campo" for="pal-${id}">Descifrad la palabra marcada (${m.busca.length} letras)</label>
+    <input class="campo-in" id="pal-${id}" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" value="${esc(borrador["m" + id] || "")}">
+    <button class="boton oro ancho" style="margin-top:12px">Comprobar</button></form>`;
+  const i = c.querySelector("#pal-" + CSS.escape(id));
+  i.oninput = () => { borrador["m" + id] = i.value; };
+  $("#fmsg").onsubmit = e => {
+    e.preventDefault();
+    if (sinTilde(i.value.trim().toUpperCase()) !== m.busca) { vibrar(150); toast("No es esa palabra. Repasad la clave y contad hacia atrás."); return; }
+    i.blur(); delete borrador["m" + id]; vibrar([60, 60, 60]); store.escribir("hechos", "caso-" + id, { by: perfil.quien, at: Date.now() });
   };
+}
+// Las señales saltan en pantalla la primera vez que se abre la app a partir de su hora
+function comprobarSenales() {
+  if (!perfil || perfil.quien === "papa" || !$("#modal").hidden || hojaPila.length) return;
+  const nuevas = CASO.senales.map((x, i) => ({ x, k: "s" + i })).filter(({ x, k }) => new Date() >= new Date(x.desde) && !vistos[k]);
+  if (!nuevas.length) return;
+  const { x, k } = nuevas[0];
+  vistos[k] = 1; lsSet("gym.vistos", vistos); vibrar([200, 100, 200]);
+  modal(`<p class="kicker">H. os ha enviado una señal</p><div class="manus" style="text-align:left">${esc(x.texto)}\n\nH.</div><button class="boton oro ancho" data-ok style="margin-top:16px">Recibido</button>`);
+  if (ruta() === "caso") vistaCaso();
 }
 
 // ---------- Reto al azar ----------
@@ -873,6 +884,8 @@ function lluviaMonedas() {
 
 // ---------- Arranque ----------
 alCambiar();
+setTimeout(comprobarSenales, 1500); setInterval(comprobarSenales, 30000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(comprobarSenales, 800); });
 if (lsGet("gym.gps", false) && perfil) setTimeout(iniciarGPS, 400);
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 // Si llega una versión nueva mientras no hay nada abierto, se recarga sola

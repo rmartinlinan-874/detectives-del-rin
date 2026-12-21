@@ -181,10 +181,9 @@ textarea.campo-in{min-height:84px}
 .letras .lista-ya{background:var(--am);color:var(--n)}
 .manus{font:400 19px/1.45 var(--m);white-space:pre-wrap}
 .cifra{font:700 18px/1.55 ui-monospace,Menlo,Consolas,monospace;background:var(--n);color:#fff;padding:16px;margin:12px -16px;overflow-wrap:break-word;min-height:9em}
-.dial{display:grid;grid-template-columns:52px 1fr 52px;gap:10px;align-items:center}
-.dial button{height:52px;border:0;background:var(--n);color:var(--b);font-size:26px}
-.dial input{width:100%;accent-color:var(--rojo);height:44px}
-.dial-n{text-align:center;font:400 46px/1 var(--t);margin:12px 0 4px}
+.cifra mark{background:var(--am);color:var(--n);padding:1px 3px}
+.abc{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:3px;margin:12px 0}
+.abc span{background:var(--b);text-align:center;font-weight:700;padding:5px 0}
 
 /* Caja fuerte */
 .media{background:var(--n);color:var(--b);margin:14px -16px;padding:0 12px;display:flex;justify-content:center;gap:24px}
