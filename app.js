@@ -1,11 +1,11 @@
 import { crearStore, guardarFotoLocal, leerFotoLocal, FIREBASE_CONFIG } from "./sync.js";
 
-const G = window.GYM, AV = window.AVATARES;
-const PIN_PAPA = "2912";
+const G = window.GYM, AV = window.AVATARES, CASO = window.CASO;
+const PIN_INICIAL = "2912"; // se cambia desde el modo organizador
 const RADIO_CERCA = 200; // metros
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const NOMBRES = { irene: "Irene", julia: "Julia", papa: "Papá" };
+const NOMBRES = { irene: "Irene", julia: "Julia", papa: "Organizador" };
 const MI_NIVEL = { irene: "Experta", julia: "Exploradora" };
 
 // ---------- Índice de retos ----------
@@ -31,7 +31,7 @@ const monedas = () => Object.keys(S.hechos).reduce((s, id) => s + (RETOS[id] ? R
 const avatarDe = q => (S.jugadoras[q] && S.jugadoras[q].avatar != null) ? S.jugadoras[q].avatar : (q === "irene" ? 0 : 2);
 const av = (q, size) => q === "papa" ? papaSVG(size) : AV.svg(avatarDe(q), size);
 function papaSVG(size) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size || 64}" height="${size || 64}"><circle cx="50" cy="50" r="50" fill="#12355b"/><text x="50" y="64" text-anchor="middle" font-size="40" font-family="Baloo 2, sans-serif" font-weight="800" fill="#f2b705">P</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size || 64}" height="${size || 64}"><rect width="100" height="100" fill="#111"/><text x="50" y="74" text-anchor="middle" font-size="66" font-family="Anton, Impact, sans-serif" fill="#fff">O</text></svg>`;
 }
 
 // ---------- Utilidades ----------
@@ -75,7 +75,7 @@ function pintarSync(s, n) {
 }
 
 // ---------- Rutas ----------
-const VISTAS = { mapa: vistaMapa, comodines: () => vistaLista("comodines"), viaje: () => vistaLista("viaje"), album: vistaAlbum, aleman: vistaAleman };
+const VISTAS = { mapa: vistaMapa, comodines: () => vistaLista("comodines"), viaje: () => vistaLista("viaje"), caso: vistaCaso, album: vistaAlbum, aleman: vistaAleman };
 function ruta() { const h = location.hash.slice(1); return VISTAS[h] ? h : "mapa"; }
 let vistaActual = null;
 function render() {
@@ -83,7 +83,7 @@ function render() {
   $("#top").hidden = false; $("#tabs").hidden = false;
   pintarCabecera();
   const r = ruta();
-  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.t === r));
+  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.t === (r === "viaje" ? "comodines" : r)));
   if (vistaActual !== r) { vistaActual = r; window.scrollTo(0, 0); }
   VISTAS[r]();
 }
@@ -106,23 +106,22 @@ let elegido = null, quienTmp = null;
 function vistaBienvenida() {
   const v = $("#view");
   if (!quienTmp) {
-    v.innerHTML = `<section class="portada">
-      ${skyline()}
-      <h1>Las Detectives del Rin</h1>
-      <p>Una gymkana por Colonia para hacer juntas. Cada reto superado da Monedas de Colonia al equipo. Con ${G.umbral} monedas se abre el cofre.</p>
+    v.innerHTML = `<section class="portada cartel"><div class="escena"><h1>Las<br>Detectives<br>del Rin</h1><span class="pinta" aria-hidden="true">H.</span>${skyline()}</div>
+      <div class="entrada"><p>Alguien en Colonia sabe que venís. Superad retos juntas, descifrad sus mensajes y conseguid ${cfg().umbral} monedas para abrir la caja fuerte.</p>
       <p><b>¿Quién lleva este móvil?</b></p>
       <div class="quien">
         <button data-q="irene">Irene</button><button data-q="julia">Julia</button>
-        <button class="papa" data-q="papa">Soy papá (organizador)</button>
-      </div></section>`;
+        <button class="papa" data-q="papa">Organizador</button>
+      </div></div></section>`;
     v.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { quienTmp = b.dataset.q; elegido = S.jugadoras[quienTmp]?.avatar ?? null; vistaBienvenida(); });
     return;
   }
+  if (quienTmp === "papa" && lsGet("gym.org", false)) { perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); return; }
   if (quienTmp === "papa") {
-    v.innerHTML = `<section class="portada"><h1>Modo papá</h1><p>Escribe el PIN para entrar. Desde aquí puedes cambiar el premio del cofre y ver todas las respuestas.</p>
+    v.innerHTML = `<section class="portada"><h1>Organizador</h1><p>Escribe el PIN. Solo hace falta la primera vez en cada móvil.</p>
       <form id="fpin" class="pin"><input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"></form>
       <div class="fila"><button class="boton oro" id="okpin">Entrar</button><button class="boton claro" id="volver">Volver</button></div></section>`;
-    const ok = () => { if ($("#pin").value === PIN_PAPA) { perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); } else { toast("PIN incorrecto"); vibrar(200); } };
+    const ok = () => { if ($("#pin").value === (cfg().pin || PIN_INICIAL)) { lsSet("gym.org", true); perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); } else { toast("PIN incorrecto"); vibrar(200); } };
     $("#fpin").onsubmit = e => { e.preventDefault(); ok(); };
     $("#okpin").onclick = ok; $("#volver").onclick = () => { quienTmp = null; vistaBienvenida(); };
     $("#pin").focus();
@@ -131,10 +130,10 @@ function vistaBienvenida() {
   const otra = quienTmp === "irene" ? "julia" : "irene";
   const deOtra = S.jugadoras[otra]?.avatar;
   v.innerHTML = `<section class="portada">
-    <h1>¡Hola, ${NOMBRES[quienTmp]}!</h1>
-    <p>Elige tu detective. Será tu avatar durante toda la investigación.</p>
+    <h1>${NOMBRES[quienTmp]}, elige tu cara</h1>
+    <p>Con ella firmarás cada reto. Puedes cambiarla cuando quieras.</p>
     <div class="elige">${AV.lista.map((a, i) => `<button data-a="${i}" class="${elegido === i ? "sel" : ""}" aria-label="${esc(a.nombre)}">${AV.svg(i, 80)}<span>${esc(a.nombre)}</span>${deOtra === i ? `<em class="de">${NOMBRES[otra]}</em>` : ""}</button>`).join("")}</div>
-    <div class="fila"><button class="boton oro" id="listo" ${elegido == null ? "disabled" : ""}>¡Empezar la investigación!</button><button class="boton claro" id="volver">Volver</button></div>
+    <div class="fila pegado"><button class="boton oro" id="listo" ${elegido == null ? "disabled" : ""}>Empezar</button><button class="boton claro" id="volver">Volver</button></div>
   </section>`;
   v.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { elegido = +b.dataset.a; vistaBienvenida(); });
   $("#volver").onclick = () => { quienTmp = null; vistaBienvenida(); };
@@ -142,21 +141,24 @@ function vistaBienvenida() {
     store.escribir("jugadoras", quienTmp, { avatar: elegido, at: Date.now() });
     perfil = { quien: quienTmp }; lsSet("gym.perfil", perfil); quienTmp = null;
     location.hash = "#mapa"; render();
-    toast(`¡Bienvenida, ${NOMBRES[perfil.quien]}!`);
+    toast(`Estás dentro, ${NOMBRES[perfil.quien]}`);
   };
 }
 function skyline() {
-  return `<svg class="skyline" viewBox="0 0 360 120" aria-hidden="true">
-    <path d="M0 120 L0 104 Q90 96 180 104 T360 104 L360 120Z" fill="#1d4f82"/>
-    <g fill="#e8dcc4">
-      <path d="M130 104 L130 44 L136 14 L142 44 L142 104Z"/><path d="M162 104 L162 44 L168 14 L174 44 L174 104Z"/>
-      <rect x="126" y="60" width="52" height="44"/><path d="M142 60 L152 46 L162 60Z"/>
-      <rect x="40" y="84" width="16" height="20"/><rect x="58" y="78" width="12" height="26"/><rect x="72" y="88" width="20" height="16"/>
-      <rect x="220" y="80" width="14" height="24"/><rect x="236" y="74" width="18" height="30"/><rect x="256" y="86" width="14" height="18"/>
-    </g>
-    <g fill="none" stroke="#e8dcc4" stroke-width="3"><path d="M186 100 Q206 80 226 100 Q246 80 266 100 Q286 80 306 100"/><path d="M182 100 L320 100"/></g>
-    <circle cx="300" cy="30" r="12" fill="#f2b705"/>
-  </svg>`;
+  // Catedral, puente y casas del Rin en plantilla
+  const torre = x => `<path d="M${x} 210V96l4-6 3-22 3 10 9-62 9 62 3-10 3 22 4 6V210Z"/>`;
+  const hueco = x => `<path d="M${x + 13} 124q6-14 12 0v26h-12ZM${x + 13} 160q6-14 12 0v34h-12ZM${x + 17} 66l2-18 2 18v18h-4Z"/>`;
+  return `<svg viewBox="0 0 390 230" aria-hidden="true">
+    <g fill="#111">${torre(90)}${torre(136)}<path d="M126 210V112l12-22 12 22v98Z"/>
+      <path d="M174 210v-62l6-8 5-20 5 20h38l8 14v56Z"/>
+      <path d="M0 210v-46l10-12 10 12v-10l11-13 11 13v14l10-12 10 12v-8l10-12 12 12v52Z"/>
+      <path d="M0 208H390V230H0Z"/></g>
+    <g fill="none" stroke="#111"><path d="M236 206Q266 128 296 206M288 206Q318 128 348 206M340 206Q370 128 400 206" stroke-width="7"/>
+      <path d="M251 206v-30M266 206v-39M281 206v-30M303 206v-30M318 206v-39M333 206v-30M355 206v-30M370 206v-39M385 206v-30" stroke-width="3"/></g>
+    <g fill="#e4002b">${hueco(90)}${hueco(136)}<path d="M133 210v-24q5-10 10 0v24ZM133 130a5 5 0 1 0 10 0a5 5 0 1 0-10 0Z"/>
+      <path d="M182 196v-28q4-8 8 0v28ZM198 196v-28q4-8 8 0v28ZM214 196v-28q4-8 8 0v28Z"/>
+      <path d="M7 176h6v8H7ZM28 172h6v8h-6ZM28 188h6v8h-6ZM49 180h6v8h-6ZM71 176h6v8h-6ZM7 192h6v8H7ZM71 192h6v8h-6Z"/></g>
+    <path d="M0 217h60M84 217h110M220 217h40M286 217h104M30 224h90M150 224h60M240 224h110" stroke="#fff" stroke-width="2"/></svg>`;
 }
 
 // ---------- Mapa ----------
@@ -177,7 +179,7 @@ function vistaMapa() {
     <div id="avisoCerca"></div>
     <div id="gpsBox"></div>
     <ul class="lista" id="listaLugares"></ul>
-    <p class="pad" style="color:var(--suave);font-size:14px;margin:0">Sin orden ni horario: id a los sitios que os apetezca y haced los retos que queráis. ${TOTAL} monedas en total, ${cfg().umbral} abren el cofre.</p>`;
+    <p class="pad" style="color:var(--gris);font-size:15px;margin:0">Sin orden ni horario: id a los sitios que os apetezca y haced los retos que queráis. Hay ${TOTAL} monedas y con ${cfg().umbral} se abre la caja fuerte.</p>`;
   mapa = null; marcadores = {}; capaYo = null;
   montarMapa();
   actualizarListaMapa();
@@ -189,8 +191,8 @@ function montarMapa() {
   try {
     mapa = L.map(el, { zoomControl: false, attributionControl: true }).setView([50.9365, 6.9580], 14);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mapa);
-    const h = G.hotel;
-    L.marker([h.lat, h.lng], { icon: L.divIcon({ className: "", html: `<div class="pin-lugar hotel"><b>H</b></div>`, iconSize: [34, 34], iconAnchor: [17, 34] }) }).addTo(mapa).bindTooltip("Hotel");
+    const h = lsGet("gym.hotel", null); // solo en este móvil
+    if (h) L.marker(h, { icon: L.divIcon({ className: "", html: `<div class="pin-lugar hotel"><b>H</b></div>`, iconSize: [34, 34], iconAnchor: [17, 34] }) }).addTo(mapa).bindTooltip("Hotel");
     G.lugares.forEach(l => {
       l.puntos.forEach((p, i) => {
         const m = L.marker(p, { icon: iconoLugar(l) }).addTo(mapa);
@@ -198,7 +200,7 @@ function montarMapa() {
         (marcadores[l.id] = marcadores[l.id] || []).push(m);
       });
     });
-    const b = L.latLngBounds(G.lugares.flatMap(l => l.puntos).concat([[h.lat, h.lng]]));
+    const b = L.latLngBounds(G.lugares.flatMap(l => l.puntos).concat(h ? [h] : []));
     mapa.fitBounds(b, { padding: [24, 24] });
     if (posicion) dibujarYo();
   } catch (e) { console.warn(e); el.innerHTML = `<div class="sinmapa">No se ha podido cargar el mapa.</div>`; }
@@ -209,7 +211,7 @@ function iconoLugar(l) {
 }
 function dibujarYo() {
   if (!mapa || !posicion) return;
-  if (!capaYo) capaYo = L.circleMarker(posicion, { radius: 9, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).addTo(mapa);
+  if (!capaYo) capaYo = L.circleMarker(posicion, { radius: 9, color: "#fff", weight: 3, fillColor: "#0067c5", fillOpacity: 1 }).addTo(mapa);
   else capaYo.setLatLng(posicion);
 }
 
@@ -295,7 +297,7 @@ function pintarHoja() {
   // No repintar si el usuario está escribiendo en un campo de esta hoja
   if (mismo && cuerpo.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   $("#hojaAtras").style.visibility = hojaPila.length > 1 ? "visible" : "hidden";
-  ({ lugar: hojaLugar, reto: hojaReto, foto: hojaFoto, ajustes: hojaAjustes, diploma: hojaDiploma, cofre: hojaCofre })[top.tipo](cuerpo, top);
+  ({ lugar: hojaLugar, reto: hojaReto, foto: hojaFoto, ajustes: hojaAjustes, diploma: hojaDiploma, cofre: hojaCofre, mensaje: hojaMensaje, azar: hojaAzar, cartel: hojaCartel })[top.tipo](cuerpo, top);
   cuerpo.scrollTop = mismo ? sc : 0;
   pintarHoja.ultima = clave;
 }
@@ -303,9 +305,9 @@ function pintarHoja() {
 function filaReto(r) {
   const h = hecho(r.id), T = G.tipos[r.t];
   return `<button class="reto ${h ? "hecho" : ""}" data-r="${r.id}">
-    <span class="txt"><span><span class="chip" style="background:${T.color}">${T.nombre}</span>${r.opcional ? `<span class="chip gris">Opcional</span>` : ""}${r.dentro ? `<span class="chip gris">Dentro</span>` : ""}</span>
+    <span class="txt"><span><span class="chip">${T.nombre}</span>${r.opcional ? `<span class="chip gris">Opcional</span>` : ""}${r.dentro ? `<span class="chip gris">Dentro</span>` : ""}</span>
     <span class="tit">${esc(r.titulo)}</span></span>
-    ${h ? `<span class="check">✓</span>` : `<span class="vale"><span class="moneda"></span>${r.c}</span>`}
+    ${h ? `<span class="check">Hecho</span>` : `<span class="vale"><span class="moneda"></span>${r.c}</span>`}
   </button>`;
 }
 
@@ -315,12 +317,14 @@ function hojaLugar(c, { id }) {
   const pr = progLugar(l);
   c.innerHTML = `<p class="kicker">Lugar ${l.n} · ${esc(l.aleman)}${d != null ? ` · a ${fmtDist(d)}` : ""}</p>
     <h2>${esc(l.nombre)}</h2>
-    <div class="fila"><a class="boton azul" href="${rutaURL(p)}" target="_blank" rel="noopener">Cómo llegar</a><span style="font-weight:700;color:var(--suave)">${pr.n} de ${pr.t} retos hechos</span></div>
+    <div class="fila"><a class="boton azul" href="${rutaURL(p)}" target="_blank" rel="noopener">Cómo llegar</a><span style="font-weight:700;color:var(--gris)">${pr.n} de ${pr.t} retos hechos</span></div>
     <div class="caja llegada"><h3>Al llegar</h3><p>${esc(l.llegada)}</p></div>
+    ${avisoCaso(l.id)}
     ${l.aviso ? `<div class="caja aviso">${esc(l.aviso)}</div>` : ""}
     <h3 style="margin-top:16px">Retos</h3>
     ${l.retos.map(filaReto).join("")}`;
   c.querySelectorAll("[data-r]").forEach(b => b.onclick = () => abrirReto(b.dataset.r));
+  const vm = c.querySelector("[data-caso]"); if (vm) vm.onclick = () => abrirHoja({ tipo: "mensaje", id: vm.dataset.caso });
 }
 
 let desvelado = {}; // "id:i:a" / "id:i:p"
@@ -331,7 +335,7 @@ function hojaReto(c, { id }) {
   const fotos = Object.entries(S.fotos).filter(([, f]) => f.reto === id).sort((a, b) => a[1].at - b[1].at);
   const b = borrador[id] || {};
   let html = `<p class="kicker">${esc(lugar ? lugar.nombre : grupo)}</p>
-    <div><span class="chip" style="background:${T.color}">${T.nombre}</span>${r.opcional ? `<span class="chip gris">Opcional</span>` : ""}${r.dentro ? `<span class="chip gris">Dentro</span>` : ""}
+    <div><span class="chip">${T.nombre}</span>${r.opcional ? `<span class="chip gris">Opcional</span>` : ""}${r.dentro ? `<span class="chip gris">Dentro</span>` : ""}
     <span class="vale" style="display:inline-flex;margin-left:6px"><span class="moneda"></span>${r.c} moneda${r.c > 1 ? "s" : ""}</span></div>
     <h2 style="margin-top:8px">${esc(r.titulo)}</h2>
     ${r.donde ? `<p><b>Dónde:</b> ${esc(r.donde)}</p>` : ""}
@@ -364,13 +368,14 @@ function hojaReto(c, { id }) {
   if (h) {
     const quien = h.by;
     html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : AV.svg(avatarDe("irene"), 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : "Marcado por " + (NOMBRES[quien] || "el equipo")} · ${esc(hora(h.at))}${h.resp ? `<br>Respuesta: ${esc(h.resp)}` : ""}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>
-      <div class="caja historia"><h3>Historia desbloqueada</h3><p>${esc(r.historia)}</p></div>
+      <div class="caja historia"><h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p></div>${lugar ? avisoCaso(lugar.id) : ""}
       <button class="discreto" id="desmarcar">Desmarcar este reto</button>`;
   } else if (!r.predicciones) {
     html += `<div class="conseguido"><button class="boton oro ancho" id="hecho">¡Conseguido! +${r.c} moneda${r.c > 1 ? "s" : ""}</button></div>`;
   }
   c.innerHTML = html;
 
+  const vm = c.querySelector("[data-caso]"); if (vm) vm.onclick = () => abrirHoja({ tipo: "mensaje", id: vm.dataset.caso });
   c.querySelectorAll("[data-pista],[data-resp]").forEach(x => x.onclick = () => { desvelado[x.dataset.pista || x.dataset.resp] = 1; pintarHoja(); });
   c.querySelectorAll("[data-nota]").forEach(x => x.onclick = () => { borrador[id] = { ...(borrador[id] || {}), nota: +x.dataset.nota }; pintarHoja(); });
   const ri = c.querySelector(`#resp-${CSS.escape(id)}`); if (ri) ri.oninput = () => { borrador[id] = { ...(borrador[id] || {}), resp: ri.value }; };
@@ -395,16 +400,16 @@ function hojaReto(c, { id }) {
 const prediccionesAbiertas = () => cfg().abrirPredicciones || new Date() >= new Date(2027, 0, 1);
 function bloquePredicciones() {
   const yo = perfil.quien, P = S.predicciones;
-  const estado = q => P[q] ? `<b>${NOMBRES[q]}:</b> guardadas y cerradas con candado` : `<b>${NOMBRES[q]}:</b> todavía no ha escrito las suyas`;
+  const estado = q => P[q] ? `<b>${NOMBRES[q]}:</b> guardadas` : `<b>${NOMBRES[q]}:</b> todavía no ha escrito las suyas`;
   let h = `<div class="caja"><p>${estado("irene")}</p><p>${estado("julia")}</p></div>`;
   if (prediccionesAbiertas() && (P.irene || P.julia)) {
     h += `<div class="caja historia"><h3>¡Predicciones abiertas!</h3>${["irene", "julia"].filter(q => P[q]).map(q => `<p><b>${NOMBRES[q]}</b></p>${P[q].items.map((t, i) => `<label class="palabra" style="gap:10px"><input type="checkbox" data-hit="${q}:${i}" ${P[q].hits && P[q].hits[i] ? "checked" : ""} style="width:24px;height:24px"><span style="font-weight:700">${esc(t)}</span></label>`).join("")}`).join("")}<p style="font-size:14px">Marcad las que habéis acertado: salen en el diploma.</p></div>`;
   } else if (yo !== "papa" && !P[yo]) {
     const b = borrador.pred || ["", "", ""];
     h += `<div class="caja"><h3>Tus 3 predicciones secretas</h3>${[0, 1, 2].map(i => `<input class="campo-in" id="pred${i}" style="margin:6px 0" maxlength="120" placeholder="Predicción ${i + 1}" value="${esc(b[i])}">`).join("")}
-      <button class="boton oro ancho" id="guardarPred" style="margin-top:8px">Guardar y cerrar con candado</button></div>`;
+      <button class="boton oro ancho" id="guardarPred" style="margin-top:8px">Guardar en secreto</button></div>`;
   } else if (!prediccionesAbiertas()) {
-    h += `<p>Se abren el 1 de enero (o cuando papá lo decida).</p>`;
+    h += `<p>Se abren el 1 de enero (o cuando el organizador lo decida).</p>`;
   }
   setTimeout(() => {
     const g = $("#guardarPred");
@@ -414,7 +419,7 @@ function bloquePredicciones() {
         const items = [0, 1, 2].map(i => $("#pred" + i).value.trim()).filter(Boolean);
         if (items.length < 3) { toast("Escribe las 3 predicciones"); return; }
         store.escribir("predicciones", perfil.quien, { items, at: Date.now() });
-        delete borrador.pred; toast("Guardadas con candado hasta el final del viaje");
+        delete borrador.pred; toast("Guardadas en secreto hasta el final del viaje");
       };
     }
     document.querySelectorAll("[data-hit]").forEach(x => x.onchange = () => {
@@ -463,11 +468,13 @@ async function hojaFoto(c, { id }) {
   const x = RETOS[f.reto];
   c.innerHTML = `<p class="kicker">${esc(x ? x.r.titulo : "")} · ${esc(NOMBRES[f.by] || "")} · ${esc(hora(f.at))}</p>
     <div class="visor"><img id="fotoGrande" src="${f.thumb}" alt="Foto"></div>
-    <div class="fila" style="margin-top:12px"><a class="boton azul" id="bajar" download="detectives-del-rin-${esc(id)}.jpg" href="${f.thumb}">Guardar en el móvil</a>
+    <div class="fila" style="margin-top:12px"><button class="boton oro" id="hacerCartel">Convertir en cartel</button><a class="boton azul" id="bajar" download="detectives-del-rin-${esc(id)}.jpg" href="${f.thumb}">Guardar en el móvil</a>
     ${x ? `<button class="boton claro" id="irReto">Ver el reto</button>` : ""}</div>
-    <p id="notaCalidad" style="font-size:14px;color:var(--suave)"></p>
+    <p id="notaCalidad" style="font-size:14px;color:var(--gris)"></p>
     <button class="discreto" id="borrarFoto">Borrar esta foto</button>`;
+  $("#hacerCartel").onclick = () => abrirHoja({ tipo: "cartel", id });
   const full = await leerFotoLocal(id);
+  if (!$("#fotoGrande")) return;
   if (full) { const u = URL.createObjectURL(full); $("#fotoGrande").src = u; $("#bajar").href = u; }
   else $("#notaCalidad").textContent = "Esta foto se hizo con el otro móvil: aquí se ve en tamaño pequeño. La original está en ese móvil.";
   const ir = $("#irReto"); if (ir) ir.onclick = () => abrirReto(f.reto);
@@ -477,22 +484,23 @@ async function hojaFoto(c, { id }) {
 // ---------- Listas: comodines y viaje ----------
 function vistaLista(sec) {
   const grupos = sec === "comodines" ? G.comodines : G.viaje;
-  const t = sec === "comodines"
-    ? ["Comodines", "Para el hotel, las comidas, el tranvía o cualquier calle. Sin moverse de donde estéis."]
-    : ["Retos del viaje", "Málaga, aeropuerto y avión. Funcionan sin conexión: las monedas se comparten al aterrizar."];
-  $("#view").innerHTML = `<div class="cabeza"><h1>${t[0]}</h1><p>${t[1]}</p></div>
+  $("#view").innerHTML = `<div class="cabeza"><h1>${sec === "comodines" ? "En cualquier sitio" : "Málaga y el vuelo"}</h1>
+      <p>${sec === "comodines" ? "Para el hotel, las comidas, el tranvía o la calle." : "Funcionan sin conexión, también en modo avión."}</p>
+      ${sec === "comodines" ? `<button class="boton azul" id="azar" style="margin-top:14px">Sacar un reto al azar</button>` : ""}</div>
+    <div class="partes2"><a href="#comodines" class="${sec === "comodines" ? "on" : ""}">En Colonia</a><a href="#viaje" class="${sec === "viaje" ? "on" : ""}">Antes de llegar</a></div>
     ${grupos.map(g => `<div class="grupo"><h2>${esc(g.grupo)}</h2>${g.retos.map(filaReto).join("")}</div>`).join("")}`;
   $("#view").querySelectorAll("[data-r]").forEach(b => b.onclick = () => abrirReto(b.dataset.r));
+  const az = $("#azar"); if (az) az.onclick = () => abrirHoja({ tipo: "azar", id: String(Date.now()) });
 }
 
 // ---------- Álbum ----------
 function vistaAlbum() {
   const fotos = Object.entries(S.fotos).sort((a, b) => b[1].at - a[1].at);
   const c = monedas(), u = cfg().umbral;
-  $("#view").innerHTML = `<div class="cabeza"><h1>Álbum del viaje</h1><p>${fotos.length} foto${fotos.length === 1 ? "" : "s"} · ${Object.keys(S.hechos).filter(k => RETOS[k]).length} retos conseguidos · ${c} monedas</p>
-      <div class="fila" style="margin-top:12px"><button class="boton oro" id="verDiploma">Diploma</button>${c >= u ? `<button class="boton claro" id="verCofre">Abrir el cofre</button>` : ""}</div></div>
-    ${fotos.length ? `<div class="album">${fotos.map(([id, f]) => `<button data-foto="${id}" aria-label="Foto"><img src="${f.thumb}" alt="" loading="lazy"><span class="quien-foto">${f.by && f.by !== "papa" ? av(f.by, 24) : ""}</span></button>`).join("")}</div>`
-      : `<p class="vacio">Todavía no hay fotos. Los retos de foto las guardan aquí, y salen en el diploma final.</p>`}`;
+  $("#view").innerHTML = `<div class="cabeza"><h1>Álbum del viaje</h1><p>${fotos.length} foto${fotos.length === 1 ? "" : "s"} · ${(n => `${n} reto${n === 1 ? "" : "s"} conseguido${n === 1 ? "" : "s"}`)(Object.keys(S.hechos).filter(k => RETOS[k]).length)} · ${c} monedas</p>
+      <div class="fila" style="margin-top:12px"><button class="boton oro" id="verDiploma">Diploma</button>${c >= u ? `<button class="boton claro" id="verCofre">Caja fuerte</button>` : ""}</div></div>
+    ${fotos.length ? `<div class="album">${fotos.map(([id, f]) => `<button data-foto="${id}" aria-label="Ver foto"><img src="${f.thumb}" alt="" loading="lazy"><span class="quien-foto">${f.by && f.by !== "papa" ? av(f.by, 24) : ""}</span></button>`).join("")}</div>`
+      : `<p class="vacio">Todavía no hay fotos. Las que hagáis aparecerán aquí y podréis convertirlas en carteles.</p>`}`;
   $("#view").querySelectorAll("[data-foto]").forEach(b => b.onclick = () => abrirHoja({ tipo: "foto", id: b.dataset.foto }));
   $("#verDiploma").onclick = () => abrirHoja({ tipo: "diploma", id: "d" });
   const vc = $("#verCofre"); if (vc) vc.onclick = () => abrirHoja({ tipo: "cofre", id: "c" });
@@ -525,24 +533,165 @@ function comprobarHitos(inicial) {
   setTimeout(() => modal(`<div class="big">${h}</div><h2>${esc(H.titulo)}</h2><p>${esc(H.texto)}</p><button class="boton oro ancho" data-ok>¡Seguimos!</button>`), inicial ? 300 : 900);
   confeti();
 }
-function cofreSVG() {
-  return `<svg class="cofre" viewBox="0 0 120 100" aria-hidden="true">
-    <g class="brillo"><circle cx="60" cy="52" r="34" fill="#ffe680" opacity=".6"/><path d="M60 8v14M28 22l8 10M92 22l-8 10M14 48h12M94 48h12" stroke="#f2b705" stroke-width="4" stroke-linecap="round"/></g>
-    <rect x="18" y="56" width="84" height="38" rx="6" fill="#8a4b1d"/><rect x="18" y="66" width="84" height="6" fill="#c98f00"/>
-    <rect x="54" y="62" width="12" height="16" rx="3" fill="#f2b705"/>
-    <g class="tapa"><path d="M18 58 Q18 34 60 34 Q102 34 102 58Z" fill="#a65c24"/><rect x="18" y="52" width="84" height="6" fill="#c98f00"/></g>
-  </svg>`;
-}
+let unMovil = false;
 function hojaCofre(c) {
-  const k = cfg();
-  const titulo = k.premioTitulo || "¡Premio sorpresa!";
-  const msg = k.premioMensaje || "Habéis abierto el cofre de Las Detectives del Rin. Enseñadle esta pantalla a papá para recibir vuestro premio.";
-  c.innerHTML = `<div style="text-align:center">${cofreSVG()}<h2>¡Cofre abierto!</h2>
-    <div class="premio">${esc(titulo)}</div><p class="mensaje">${esc(msg)}</p>
-    <div class="fila" style="justify-content:center;margin-top:14px"><button class="boton oro" id="aDiploma">Ver el diploma</button></div>
-    <p style="color:var(--suave);font-size:14px;margin-top:14px">Podéis seguir haciendo retos: todas las monedas salen en el diploma.</p></div>`;
+  const k = cfg(), yo = perfil.quien;
+  if (yo !== "papa" && !hecho("caja-codigo")) return hojaCaja(c);
+  const titulo = k.premioTitulo || "Premio sorpresa";
+  const msg = k.premioMensaje || "La caja está abierta. Enseñad esta pantalla y reclamad vuestro premio.";
+  c.innerHTML = `<p class="kicker">Caja fuerte abierta</p><div class="premio">${esc(titulo)}</div><p class="mensaje">${esc(msg)}</p>
+    <button class="boton oro ancho" id="aDiploma" style="margin-top:14px">Ver el diploma</button>
+    <p style="color:var(--gris);font-size:15px">Podéis seguir: todas las monedas cuentan para el diploma.</p>`;
   $("#aDiploma").onclick = () => abrirHoja({ tipo: "diploma", id: "d" });
   if (!hojaCofre.c) { hojaCofre.c = 1; confeti(); }
+}
+// Irene ve la mitad de arriba de cada cifra y Julia la de abajo: hay que juntar los móviles
+const SEG = { 0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg", 5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
+function medioDigito(n, abajo) {
+  const F = { a: [10, 0, 40, 9], f: [0, 10, 9, 38], b: [51, 10, 9, 38], g: [10, 49, 40, 9], e: [0, 0, 9, 38], c: [51, 0, 9, 38], d: [10, 39, 40, 9] };
+  const on = [...(abajo ? "ecd" : "afbg")].filter(s => SEG[n].includes(s));
+  return `<svg viewBox="0 0 60 ${abajo ? 50 : 59}" fill="#ff3b4e">${on.map(s => `<rect x="${F[s][0]}" y="${F[s][1]}" width="${F[s][2]}" height="${F[s][3]}"/>`).join("")}</svg>`;
+}
+function hojaCaja(c) {
+  const yo = perfil.quien, arriba = yo === "irene";
+  const media = cl => `<div class="media ${cl}" aria-hidden="true">${[...CASO.caja].map(n => medioDigito(n, cl === "abajo")).join("")}</div>`;
+  c.innerHTML = `<p class="kicker">Tenéis las monedas. Falta la clave.</p><h2>La caja fuerte</h2>
+    <p style="font-size:18px">Este móvil solo tiene ${arriba ? "la mitad de arriba" : "la mitad de abajo"} de cada cifra. ${NOMBRES[arriba ? "julia" : "irene"]} tiene la otra. ${arriba ? "Pon tu móvil encima del suyo" : "Pon tu móvil debajo del suyo"} y juntad las dos franjas negras.</p>
+    ${unMovil ? media("") + media("abajo") : media(arriba ? "" : "abajo")}
+    <form id="fcaja"><label class="campo" for="clave">Clave de 4 cifras</label><input class="campo-in" id="clave" inputmode="numeric" maxlength="4" autocomplete="off" style="font:400 32px var(--t);letter-spacing:10px;text-align:center">
+    <button class="boton oro ancho" style="margin-top:12px">Abrir</button></form>
+    ${unMovil ? "" : `<button class="discreto" id="unMovil">Solo tenemos un móvil a mano</button>`}`;
+  $("#fcaja").onsubmit = e => {
+    e.preventDefault(); const i = $("#clave");
+    if (i.value.trim() !== CASO.caja) { vibrar(200); toast("No se abre. Mirad bien las dos mitades."); i.classList.remove("sacudir"); void i.offsetWidth; i.classList.add("sacudir"); return; }
+    i.blur(); vibrar([60, 60, 200]); store.escribir("hechos", "caja-codigo", { by: yo, at: Date.now() });
+  };
+  const u = $("#unMovil"); if (u) u.onclick = () => { unMovil = true; pintarHoja(); };
+}
+
+// ---------- Caso H. ----------
+const LUG = id => G.lugares.find(l => l.id === id);
+const tieneMensaje = id => perfil.quien === "papa" || LUG(id).retos.some(r => hecho(r.id));
+const descifrado = id => hecho("caso-" + id);
+const resuelto = () => hecho("caso-palabra");
+const sinTilde = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const cesar = (t, n) => sinTilde(t).replace(/[A-Z]/g, x => String.fromCharCode((x.charCodeAt(0) - 65 + n + 26) % 26 + 65));
+function avisoCaso(id) {
+  if (!tieneMensaje(id)) return "";
+  return `<button class="boton azul ancho" data-caso="${id}" style="margin:14px 0 0">${descifrado(id) ? "Releer el mensaje de H." : "H. ha dejado un mensaje aquí"}</button>`;
+}
+function vistaCaso() {
+  const n = G.lugares.filter(l => descifrado(l.id)).length, fin = resuelto(), org = perfil.quien === "papa", ahora = new Date();
+  const vis = CASO.senales.filter(x => org || ahora >= new Date(x.desde)), prox = CASO.senales.find(x => ahora < new Date(x.desde));
+  $("#view").innerHTML = `<div class="cabeza caso"><span class="firma" aria-hidden="true">H.</span><h1>¿Quién es H.?</h1><p>${esc(CASO.intro)}</p></div>
+    <div class="letras" aria-label="Letras descubiertas">${G.lugares.map(l => { const d = fin || descifrado(l.id); return `<span class="${d ? "si" : tieneMensaje(l.id) ? "lista-ya" : ""}">${d ? CASO.mensajes[l.id].letra : l.n}</span>`; }).join("")}</div>
+    <div class="grupo">
+    ${fin ? `<div class="caja historia"><div class="manus">${esc(CASO.final)}</div></div>` : n >= 4 ? `<form id="fpal" class="caja"><label class="campo" for="palabra" style="margin-top:0">¿Qué palabra alemana forman las 8 letras?</label><input class="campo-in" id="palabra" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="boton oro ancho" style="margin-top:10px">Resolver el caso</button></form>` : `<p>Con 4 letras ya podéis intentar adivinar la palabra. No hace falta ir a los 8 lugares.</p>`}
+    <h2>Mensajes</h2>${G.lugares.map(l => { const t = tieneMensaje(l.id), d = descifrado(l.id);
+      return `<button class="reto ${d ? "hecho" : ""}" ${t ? `data-caso="${l.id}"` : `data-lug="${l.id}"`}><span class="num">${l.n}</span><span class="txt"><b>${esc(l.nombre)}</b><br><span style="color:var(--gris);font-size:15px">${d ? "Descifrado" : t ? "Mensaje cifrado: toca para abrirlo" : "Haced un reto aquí para conseguirlo"}</span></span></button>`; }).join("")}
+    <h2>Señales</h2>${vis.map(x => `<div class="caja"><p class="kicker">${esc(x.titulo)} · ${esc(x.cuando)}</p><div class="manus">${esc(x.texto)}</div></div>`).join("")}
+    ${prox ? `<p>Próxima señal: ${esc(prox.cuando)}.</p>` : ""}
+    <p style="color:var(--gris);font-size:14px">H. es un personaje inventado para este juego. No hay nada suyo pintado de verdad en la calle.</p></div>`;
+  $("#view").querySelectorAll("[data-caso]").forEach(b => b.onclick = () => abrirHoja({ tipo: "mensaje", id: b.dataset.caso }));
+  $("#view").querySelectorAll("[data-lug]").forEach(b => b.onclick = () => abrirLugar(b.dataset.lug));
+  const f = $("#fpal"); if (f) f.onsubmit = e => {
+    e.preventDefault(); const i = $("#palabra");
+    if (sinTilde(i.value.trim().toUpperCase()) !== CASO.palabra) { vibrar(200); toast("No es esa. Pensad en el apodo de Colonia."); return; }
+    i.blur(); vibrar([60, 60, 200]); store.escribir("hechos", "caso-palabra", { by: perfil.quien, at: Date.now() }); window.scrollTo(0, 0); confeti();
+  };
+}
+let dial = {};
+function hojaMensaje(c, { id }) {
+  const m = CASO.mensajes[id], d = descifrado(id), cif = cesar(m.texto, m.clave);
+  if (d) {
+    c.innerHTML = `<p class="kicker">${esc(LUG(id).nombre)}</p><h2>Mensaje descifrado</h2><div class="caja historia"><div class="manus">${esc(m.texto)}\n\nH.</div></div>
+      <p>Vuestra letra:</p><div class="big">${m.letra}</div>`;
+    return;
+  }
+  const n = dial[id] || 0;
+  c.innerHTML = `<p class="kicker">${esc(LUG(id).nombre)}</p><h2>Mensaje cifrado</h2>
+    <p>Cada letra se ha movido unos cuantos puestos en el alfabeto. Girad la clave hasta que se pueda leer. Julio César escribía así a sus generales.</p>
+    <div class="cifra" id="cifra"></div><div class="dial-n" id="dn"></div>
+    <div class="dial"><button data-d="-1" aria-label="Bajar la clave">−</button><input type="range" id="rg" min="0" max="25" value="${n}" aria-label="Clave"><button data-d="1" aria-label="Subir la clave">+</button></div>
+    <div class="mini" style="margin-top:14px"><button id="pc">Pista</button></div><div id="pt"></div>
+    <button class="boton oro ancho" id="leo" style="margin-top:14px">Ya se lee</button>`;
+  const pon = v => { v = Math.max(0, Math.min(25, v)); dial[id] = v; $("#rg").value = v; $("#dn").textContent = v; $("#cifra").textContent = cesar(cif, -v); };
+  pon(n);
+  $("#rg").oninput = e => pon(+e.target.value);
+  c.querySelectorAll("[data-d]").forEach(b => b.onclick = () => pon(dial[id] + +b.dataset.d));
+  $("#pc").onclick = () => { $("#pt").innerHTML = `<div class="desvela pista">${esc(m.pista)}</div>`; };
+  $("#leo").onclick = () => {
+    if (dial[id] !== m.clave) { vibrar(120); toast("Todavía no se entiende. Seguid girando."); return; }
+    document.activeElement?.blur(); vibrar([60, 60, 60]); store.escribir("hechos", "caso-" + id, { by: perfil.quien, at: Date.now() });
+  };
+}
+
+// ---------- Reto al azar ----------
+function hojaAzar(c, top) {
+  const d = new Date(), fiesta = d >= new Date(2026, 11, 30);
+  const op = G.comodines.filter(g => fiesta || !/Nochevieja/.test(g.grupo)).flatMap(g => g.retos).filter(r => !hecho(r.id));
+  if (!op.length) { c.innerHTML = `<h2>No queda ninguno</h2><p>Habéis hecho todos los retos que valen en cualquier sitio.</p>`; return; }
+  if (!top.r || hecho(top.r.id)) top.r = op[Math.random() * op.length | 0];
+  c.innerHTML = `<div style="text-align:center"><p class="kicker">Os ha tocado</p><div class="ruleta" id="rul"></div>
+    <button class="boton oro ancho" id="va">Hacer este</button><button class="boton claro ancho" id="otro" style="margin-top:10px">Sacar otro</button></div>`;
+  const e = $("#rul");
+  clearInterval(hojaAzar.t);
+  if (top.visto || matchMedia("(prefers-reduced-motion: reduce)").matches) e.textContent = top.r.titulo;
+  else { let i = 0; hojaAzar.t = setInterval(() => { if (!e.isConnected) return clearInterval(hojaAzar.t); if (++i > 14) { clearInterval(hojaAzar.t); e.textContent = top.r.titulo; e.style.color = "var(--rojo)"; vibrar(60); } else e.textContent = op[Math.random() * op.length | 0].titulo; }, 80); }
+  top.visto = true;
+  $("#va").onclick = () => { clearInterval(hojaAzar.t); abrirReto(top.r.id); };
+  $("#otro").onclick = () => { const resto = op.filter(r => r !== top.r); if (resto.length) top.r = resto[Math.random() * resto.length | 0]; top.visto = false; pintarHoja(); };
+}
+
+// ---------- Foto convertida en cartel ----------
+const TINTAS = [["Rojo", "#e4002b", "#111111", "#ffffff"], ["Amarillo", "#ffe100", "#111111", "#111111"], ["Negro", "#111111", "#ffffff", "#e4002b"], ["Azul", "#00a0c6", "#111111", "#ffffff"]];
+async function hojaCartel(c, top) {
+  const f = S.fotos[top.id]; if (!f) { c.innerHTML = `<p>Esta foto ya no está.</p>`; return; }
+  if (top.listo && c.querySelector("#lienzo")) return; // no rehacerlo por un cambio que llega del otro móvil
+  top.listo = true; top.tinta = top.tinta || 0;
+  c.innerHTML = `<h2>Tu cartel</h2><canvas id="lienzo" width="1080" height="1350" style="width:100%;display:block;background:#bbb" role="img" aria-label="Foto convertida en cartel"></canvas>
+    <div class="mini" style="margin:12px 0">${TINTAS.map((t, i) => `<button data-tinta="${i}">${t[0]}</button>`).join("")}</div>
+    <label class="campo" for="lema">Titular</label><input class="campo-in" id="lema" maxlength="26" value="${esc(top.lema ?? (RETOS[f.reto]?.r.titulo || "Colonia").replace(/ \(.*/, "").slice(0, 26))}">
+    <button class="boton oro ancho" id="bajarCartel" style="margin-top:12px">Guardar en el móvil</button>`;
+  const lienzo = $("#lienzo"), lema = $("#lema");
+  const full = await leerFotoLocal(top.id), url = full ? URL.createObjectURL(full) : f.thumb;
+  let img; try { img = await srcAImg(url); await document.fonts.load('80px Anton'); await document.fonts.load('60px "Permanent Marker"'); } catch { toast("No se ha podido leer la foto"); return; } finally { if (full) URL.revokeObjectURL(url); }
+  const pinta = () => pintarCartel(lienzo, img, lema.value, TINTAS[top.tinta]);
+  pinta();
+  lema.oninput = () => { top.lema = lema.value; pinta(); };
+  c.querySelectorAll("[data-tinta]").forEach(b => b.onclick = () => { top.tinta = +b.dataset.tinta; pinta(); });
+  const bb = c.querySelector("#bajarCartel"); if (bb) bb.onclick = () => descargar(lienzo, "cartel-detectives-del-rin.png", "Cartel guardado en descargas");
+}
+function pintarCartel(cv, img, lema, [, fondo, tinta, texto]) {
+  const x = cv.getContext("2d"), W = 1080, P = 9, cols = 120, filas = 112;
+  const m = document.createElement("canvas"); m.width = cols; m.height = filas;
+  const q = m.getContext("2d", { willReadFrequently: true });
+  const k = Math.max(cols / img.width, filas / img.height), w = img.width * k, h = img.height * k;
+  q.drawImage(img, (cols - w) / 2, (filas - h) / 2, w, h);
+  const d = q.getImageData(0, 0, cols, filas).data, lum = new Float32Array(cols * filas);
+  for (let i = 0; i < lum.length; i++) lum[i] = d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
+  const ord = Float32Array.from(lum).sort(), lo = ord[ord.length * .04 | 0], hi = Math.max(lo + 1, ord[ord.length * .96 | 0]);
+  x.fillStyle = fondo; x.fillRect(0, 0, W, 1350);
+  x.fillStyle = tinta; x.beginPath();
+  const inv = tinta === "#ffffff"; // sobre negro se imprimen las luces, no las sombras
+  for (let j = 0; j < filas; j++) for (let i = 0; i < cols; i++) {
+    let v = Math.min(1, Math.max(0, (lum[j * cols + i] - lo) / (hi - lo))); if (!inv) v = 1 - v;
+    const r = Math.sqrt(v) * P * .74; if (r < 1) continue;
+    const cx = i * P + P / 2 + (j % 2 ? P / 2 : 0), cy = j * P + P / 2; x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, 7);
+  }
+  x.fill();
+  x.fillStyle = fondo; x.fillRect(0, 1008, W, 342);
+  x.fillStyle = texto; x.textAlign = "left"; x.textBaseline = "alphabetic";
+  let t = 190; const L = (lema.trim() || "Colonia"); do { x.font = `${t}px Anton, Impact, sans-serif`; t -= 4; } while (x.measureText(L).width > W - 100 && t > 40);
+  x.fillText(L, 50, 1218);
+  x.font = "700 34px Archivo, sans-serif"; x.fillText("Las Detectives del Rin · Köln", 50, 1296);
+  x.save(); x.translate(960, 1310); x.rotate(-.12); x.fillStyle = tinta; x.font = '80px "Permanent Marker", cursive'; x.textAlign = "center"; x.fillText("H.", 0, 0); x.restore();
+}
+function descargar(cv, nombre, aviso) {
+  cv.toBlob(b => {
+    const a = document.createElement("a"), u = URL.createObjectURL(b); a.href = u; a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); toast(aviso);
+  }, "image/png");
 }
 
 // ---------- Diploma ----------
@@ -556,11 +705,11 @@ function datosDiploma() {
 }
 function hojaDiploma(c) {
   const d = datosDiploma();
-  c.innerHTML = `<div class="diploma"><p class="kicker">Colonia · diciembre 2026 – enero 2027</p><h2>Diploma de Detectives de Colonia</h2>
-    <div class="dos"><div>${av("irene", 84)}Irene</div><div>${av("julia", 84)}Julia</div></div>
-    <p>Por resolver juntas los misterios de Colonia como <b>Las Detectives del Rin</b>.</p>
-    <div class="big">${d.monedas}</div><p style="margin-top:0">Monedas de Colonia</p>
-    <p>${d.retos} retos · ${d.lugares} lugares investigados · ${d.aleman} retos en alemán${d.aciertos ? ` · ${d.aciertos} predicciones acertadas` : ""}</p>
+  c.innerHTML = `<div class="diploma"><p class="kicker">Colonia · diciembre 2026 – enero 2027</p><h2>Diploma de las Detectives del Rin</h2>
+    <div class="dos"><div>${av("irene", 200)}Irene</div><div>${av("julia", 200)}Julia</div></div>
+    <div class="big">${d.monedas}</div><p style="margin-top:0"><b>Monedas de Colonia</b></p>
+    <p>${d.retos} retos, ${d.lugares} lugares y ${d.aleman} retos en alemán${d.aciertos ? `, con ${d.aciertos} predicciones acertadas` : ""}.</p>
+    ${resuelto() ? `<div class="sello">Caso H. resuelto</div>` : ""}
     ${d.fotos.length ? `<div class="fotos">${d.fotos.slice(-9).map(f => `<img src="${f.thumb}" alt="">`).join("")}</div>` : ""}
     <p lang="de"><b>Et hätt noch immer jot jejange!</b></p></div>
     <button class="boton azul ancho" id="pngDiploma">Guardar el diploma como imagen</button>`;
@@ -569,84 +718,78 @@ function hojaDiploma(c) {
 async function svgAImg(svg) { const i = new Image(); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); await i.decode(); return i; }
 async function srcAImg(src) { const i = new Image(); i.src = src; await i.decode(); return i; }
 async function diplomaPNG(d) {
-  await document.fonts.ready;
-  const W = 1080, H = 1500, c = document.createElement("canvas"); c.width = W; c.height = H;
-  const x = c.getContext("2d");
-  x.fillStyle = "#fffaf0"; x.fillRect(0, 0, W, H);
-  x.strokeStyle = "#c98f00"; x.lineWidth = 14; x.strokeRect(30, 30, W - 60, H - 60); x.lineWidth = 4; x.strokeRect(56, 56, W - 112, H - 112);
-  x.textAlign = "center"; x.fillStyle = "#12355b";
-  x.font = '800 64px "Baloo 2", sans-serif'; x.fillText("Diploma de Detectives", W / 2, 170); x.fillText("de Colonia", W / 2, 240);
-  x.font = '700 30px Nunito, sans-serif'; x.fillStyle = "#5d6675"; x.fillText("Colonia · diciembre 2026 – enero 2027", W / 2, 295);
-  const a1 = await svgAImg(av("irene", 220)), a2 = await svgAImg(av("julia", 220));
-  x.drawImage(a1, W / 2 - 260, 330, 220, 220); x.drawImage(a2, W / 2 + 40, 330, 220, 220);
-  x.fillStyle = "#1d2430"; x.font = '800 46px "Baloo 2", sans-serif'; x.fillText("Irene", W / 2 - 150, 600); x.fillText("Julia", W / 2 + 150, 600);
-  x.font = '400 32px Nunito, sans-serif'; x.fillText("por resolver juntas los misterios de Colonia como", W / 2, 670);
-  x.font = '800 44px "Baloo 2", sans-serif'; x.fillStyle = "#d6452f"; x.fillText("Las Detectives del Rin", W / 2, 728);
-  x.fillStyle = "#c98f00"; x.font = '800 120px "Baloo 2", sans-serif'; x.fillText(String(d.monedas), W / 2, 860);
-  x.fillStyle = "#1d2430"; x.font = '700 32px Nunito, sans-serif'; x.fillText("Monedas de Colonia", W / 2, 905);
-  x.font = '400 30px Nunito, sans-serif'; x.fillText(`${d.retos} retos · ${d.lugares} lugares · ${d.aleman} retos en alemán`, W / 2, 955);
-  const fs = d.fotos.slice(-6);
-  const sz = 270, gap = 18;
-  for (let i = 0; i < fs.length; i++) {
-    try {
-      const im = await srcAImg(fs[i].thumb);
-      const enFila = Math.min(3, fs.length - Math.floor(i / 3) * 3), xf = (W - (enFila * sz + (enFila - 1) * gap)) / 2;
-      const cx = xf + (i % 3) * (sz + gap), cy = 995 + Math.floor(i / 3) * (sz + gap) * .78;
-      const s = Math.min(im.width, im.height);
-      x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, cx, cy, sz, sz * .74);
-    } catch {}
-  }
-  x.fillStyle = "#12355b"; x.font = '800 34px "Baloo 2", sans-serif'; x.fillText("Et hätt noch immer jot jejange!", W / 2, H - 90);
-  c.toBlob(b => {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "diploma-detectives-del-rin.png";
-    document.body.appendChild(a); a.click(); a.remove();
-    toast("Diploma guardado en descargas");
-  }, "image/png");
+  await Promise.all(['80px Anton', '700 30px Archivo', '60px "Permanent Marker"'].map(f => document.fonts.load(f)));
+  const W = 1080, H = 1620, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), T = (t, px, py, f, col) => { x.font = f; x.fillStyle = col || "#fff"; x.fillText(t, px, py); };
+  x.fillStyle = "#e4002b"; x.fillRect(0, 0, W, H);
+  T("Diploma de las", 60, 170, "120px Anton, sans-serif"); T("Detectives del Rin", 60, 310, "120px Anton, sans-serif");
+  T("Colonia · diciembre 2026 – enero 2027", 60, 370, "700 32px Archivo, sans-serif");
+  x.drawImage(await svgAImg(av("irene", 480)), 60, 410, 480, 480); x.drawImage(await svgAImg(av("julia", 480)), 540, 410, 480, 480);
+  x.fillStyle = "#111"; x.fillRect(60, 890, 960, 90);
+  T("Irene", 84, 957, "56px Anton, sans-serif"); T("Julia", 564, 957, "56px Anton, sans-serif");
+  T(String(d.monedas), 60, 1160, "160px Anton, sans-serif"); const mx = 60 + x.measureText(String(d.monedas)).width + 30;
+  T("Monedas de Colonia", mx, 1080, "700 36px Archivo, sans-serif");
+  T(`${d.retos} retos · ${d.lugares} lugares · ${d.aleman} en alemán`, mx, 1128, "400 32px Archivo, sans-serif");
+  const fs = d.fotos.slice(-4), sz = 231;
+  for (let i = 0; i < fs.length; i++) { try { const im = await srcAImg(fs[i].thumb), s = Math.min(im.width, im.height); x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 60 + i * (sz + 12), 1210, sz, sz); } catch {} }
+  T("Et hätt noch immer jot jejange!", 60, 1550, "44px Anton, sans-serif");
+  if (resuelto()) { x.save(); x.translate(720, 1500); x.rotate(-.08); x.fillStyle = "#ffe100"; x.fillRect(-20, -62, 330, 90); T("Caso H. resuelto", 0, 0, '34px "Permanent Marker", cursive', "#111"); x.restore(); }
+  descargar(c, "diploma-detectives-del-rin.png", "Diploma guardado en descargas");
 }
 
-// ---------- Ajustes y modo papá ----------
+// ---------- Ajustes y modo organizador ----------
 $("#yo").onclick = () => abrirHoja({ tipo: "ajustes", id: "a" });
 let toquesMonedas = 0;
 $("#monedas").onclick = () => {
   const c = monedas(), u = cfg().umbral;
   if (c >= u) abrirHoja({ tipo: "cofre", id: "c" });
-  else toast(`${c} de ${u} monedas. ¡Faltan ${u - c} para el cofre!`);
+  else toast(`${c} de ${u} monedas. Faltan ${u - c} para la caja fuerte.`);
 };
 function hojaAjustes(c) {
   const yo = perfil.quien, k = cfg();
   const est = store.estado(), pen = store.pendientes();
-  const txtEstado = { ok: "Sincronizado con el otro móvil", "sin-red": "Sin conexión: todo se guarda en este móvil y se enviará solo", error: "Problema al sincronizar (se reintentará)", local: "Solo en este móvil (falta conectar Firebase)", conectando: "Conectando…" }[est];
+  const txtEstado = { ok: "Sincronizado con el otro móvil", "sin-red": "Sin conexión: todo se guarda en este móvil y se enviará solo", error: "Problema al sincronizar (se reintentará)", local: "Solo en este móvil: la sincronización aún no está activada", conectando: "Conectando…" }[est];
   let h = `<div class="ajustes"><h2>Equipo</h2>
     <div class="caja"><div class="fila">${av("irene", 56)}<b>Irene</b>${av("julia", 56)}<b>Julia</b></div>
     <p style="margin-top:8px">Este móvil: <b>${NOMBRES[yo]}</b></p>
     <p class="estado"><span class="sync ${est}"></span>${txtEstado}${pen ? ` · ${pen} cambio${pen > 1 ? "s" : ""} pendiente${pen > 1 ? "s" : ""}` : ""}</p>
-    <div class="fila">${yo !== "papa" ? `<button class="boton claro" id="cambiarAv">Cambiar mi detective</button>` : ""}<button class="boton claro" id="cambiarQuien">Cambiar de persona</button></div></div>
-    <div class="caja"><h3>Cómo funciona</h3><p>Sois un solo equipo. Lo que marca una aparece en el móvil de la otra. No hay orden ni horario: abrid un lugar cuando estéis allí y haced los retos que queráis. Las pistas no restan nada. Con ${k.umbral} monedas se abre el cofre.</p></div>`;
+    <div class="fila">${yo !== "papa" ? `<button class="boton claro" id="cambiarAv">Cambiar mi cara</button>` : ""}<button class="boton claro" id="cambiarQuien">Cambiar de persona</button></div></div>
+    <div class="caja"><h3>Cómo funciona</h3><p>Sois un solo equipo. ${est === "local" ? "De momento cada móvil lleva su propia cuenta. " : "Lo que marca una aparece en el móvil de la otra. "}No hay orden ni horario: abrid un lugar cuando estéis allí y haced los retos que queráis. Las pistas no restan nada. Con ${k.umbral} monedas llegáis a la caja fuerte, y para abrirla hacen falta los dos móviles.</p></div>`;
   if (yo === "papa") {
-    h += `<h2>Modo papá</h2>
-      <div class="caja"><h3>Premio del cofre</h3>
-      <p style="font-size:14px;color:var(--suave)">Se ve en los dos móviles al llegar a ${k.umbral} monedas. Puedes cambiarlo hasta el último momento.</p>
+    h += `<h2>Organizador</h2>
+      <div class="caja"><h3>Premio de la caja fuerte</h3>
+      <p style="font-size:14px;color:var(--gris)">Se ve en los dos móviles al llegar a ${k.umbral} monedas. Puedes cambiarlo hasta el último momento.</p>
       <label class="campo" for="pTit">Premio (titular)</label><input class="campo-in" id="pTit" maxlength="80" value="${esc(k.premioTitulo)}" placeholder="Ej.: ¡Cena especial en el Rin!">
       <label class="campo" for="pMsg">Mensaje para ellas</label><textarea class="campo-in" id="pMsg" maxlength="800" placeholder="Un mensaje vuestro…">${esc(k.premioMensaje)}</textarea>
-      <label class="campo" for="pUmb">Monedas para abrir el cofre</label><input class="campo-in" id="pUmb" type="number" min="5" max="${TOTAL}" value="${k.umbral}">
+      <label class="campo" for="pUmb">Monedas para llegar a la caja fuerte</label><input class="campo-in" id="pUmb" type="number" min="5" max="${TOTAL}" value="${k.umbral}">
+      <label class="campo" for="pPin">PIN del organizador</label><input class="campo-in" id="pPin" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(k.pin || PIN_INICIAL)}">
       <div class="fila" style="margin-top:10px"><button class="boton oro" id="guardarCfg">Guardar</button><button class="boton claro" id="probarCofre">Ver cómo queda</button></div></div>
       <div class="caja"><h3>Predicciones secretas</h3><p>${k.abrirPredicciones ? "Abiertas." : "Se abren solas el 1 de enero, o ahora con este botón."}</p>
       <button class="boton claro" id="togglePred">${k.abrirPredicciones ? "Volver a cerrarlas" : "Abrirlas ya"}</button></div>
-      <div class="caja"><h3>Resumen</h3><p>${monedas()} monedas de ${TOTAL} · ${Object.keys(S.hechos).filter(x => RETOS[x]).length} retos · ${Object.keys(S.fotos).length} fotos</p>
-      <p style="font-size:14px;color:var(--suave)">Como papá ves todas las respuestas y las dos mitades de los retos a dos.</p>
+      <div class="caja"><h3>Resumen</h3><p>${monedas()} monedas de ${TOTAL} · ${Object.keys(S.hechos).filter(x => RETOS[x]).length} retos · fotos: ${Object.keys(S.fotos).length}</p>
+      <p style="font-size:14px;color:var(--gris)">Aquí ves todas las respuestas y las dos mitades de los retos a dos.</p>
       <button class="discreto" id="borrarTodo">Borrar todo el progreso (para empezar de cero)</button></div>`;
   }
+  h += `<div class="caja"><h3>Hotel en el mapa</h3><p>Se guarda solo en este móvil. Pulsa cuando estéis en el hotel.</p><button class="boton claro" id="hotelAqui">${lsGet("gym.hotel", null) ? "Quitar el hotel" : "Marcar mi ubicación como hotel"}</button></div>`;
   c.innerHTML = h + `</div>`;
   const ca = $("#cambiarAv"); if (ca) ca.onclick = () => { cerrarHoja(); quienTmp = yo; elegido = avatarDe(yo); perfil = null; lsSet("gym.perfil", null); render(); };
   $("#cambiarQuien").onclick = () => confirmar("¿Cambiar quién lleva este móvil? El progreso del equipo no se pierde.", "Cambiar", () => { perfil = null; lsSet("gym.perfil", null); cerrarHoja(); });
+  const bh = $("#hotelAqui"); if (bh) bh.onclick = () => {
+    if (lsGet("gym.hotel", null)) { lsSet("gym.hotel", null); toast("Hotel quitado del mapa"); }
+    else if (!posicion) { toast("Activa antes la ubicación en el mapa"); return; }
+    else { lsSet("gym.hotel", posicion); toast("Hotel marcado en tu mapa"); }
+    mapa = null; pintarHoja();
+  };
   if (yo === "papa") {
     $("#guardarCfg").onclick = () => {
       const umb = Math.max(5, Math.min(TOTAL, parseInt($("#pUmb").value, 10) || G.umbral));
       const nuevo = { ...(S.config.general || {}), premioTitulo: $("#pTit").value.trim(), premioMensaje: $("#pMsg").value.trim(), umbral: umb };
+      const pin = $("#pPin").value.trim(); if (!/^\d{4,6}$/.test(pin)) { toast("El PIN tiene que tener de 4 a 6 cifras"); return; }
+      nuevo.pin = pin;
       if (umb === G.umbral) delete nuevo.umbral; // así sigue el valor por defecto si se cambia en el código
       store.escribir("config", "general", nuevo);
       document.activeElement && document.activeElement.blur();
-      toast("Guardado. Les llegará a los dos móviles.");
+      toast(`${store.estado() === "local" ? "Guardado, pero solo en este móvil" : "Guardado para los dos móviles"}`);
     };
     $("#probarCofre").onclick = () => abrirHoja({ tipo: "cofre", id: "c" });
     $("#togglePred").onclick = () => store.escribir("config", "general", { ...(S.config.general || {}), abrirPredicciones: !k.abrirPredicciones });
@@ -669,7 +812,7 @@ function confirmar(texto, boton, fn) {
 function confeti() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const d = document.createElement("div"); d.className = "confeti";
-  const cols = ["#f2b705", "#d6452f", "#12355b", "#2e8b57", "#fff"];
+  const cols = ["#ffe100", "#e4002b", "#111", "#fff", "#00a0c6"];
   d.innerHTML = Array.from({ length: 70 }, () => `<i style="left:${Math.random() * 100}%;background:${cols[Math.random() * 5 | 0]};animation-duration:${1.8 + Math.random() * 1.8}s;animation-delay:${Math.random() * .6}s"></i>`).join("");
   document.body.appendChild(d); setTimeout(() => d.remove(), 4500);
 }
@@ -684,4 +827,6 @@ function lluviaMonedas() {
 alCambiar();
 if (lsGet("gym.gps", false) && perfil) setTimeout(iniciarGPS, 400);
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+// Si llega una versión nueva mientras no hay nada abierto, se recarga sola
+if ("serviceWorker" in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hojaPila.length) location.reload(); });
 window.__gym = { store, RETOS, TOTAL, FIREBASE_CONFIG };

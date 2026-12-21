@@ -1,8 +1,8 @@
 # Las Detectives del Rin
 
-Gymkana familiar por Colonia. Web estática (GitHub Pages) que funciona sin conexión y
-sincroniza el progreso entre móviles con Firebase Firestore.
+Gymkana por Colonia. Web estática (GitHub Pages, rama `gh-pages`) que funciona sin conexión.
 
-- Contenido de los retos: `data.js`
-- Configuración de Firebase: `sync.js` (`FIREBASE_CONFIG`)
-- Avatares: `avatars.js`
+- Retos: `data.js` · Historia de H., mensajes, señales y clave de la caja fuerte: `caso.js`
+- Retratos: `avatars.js` · Guardado y sincronización: `sync.js`
+- Para publicar un cambio, sube el número de versión `V` en `sw.js` y empuja a `main` y `gh-pages`.
+- La clave del equipo no se escribe nunca en este repositorio.

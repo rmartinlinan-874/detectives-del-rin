@@ -13,7 +13,7 @@ window.GYM = {
   hitos: {
     15: { titulo: "¡15 monedas!", texto: "Ya sois detectives de verdad. Dato extra: en Colonia viven más de un millón de personas y es la cuarta ciudad más grande de Alemania. ¡Seguid así!" },
     30: { titulo: "¡30 monedas!", texto: "¡Más de la mitad del camino! Dato extra: en el dialecto de Colonia, el \"Kölsch\", la ciudad se llama \"Kölle\". Por eso en carnaval se grita \"Kölle Alaaf!\"." },
-    40: { titulo: "¡40 monedas!", texto: "¡El cofre ya se oye crujir! Solo faltan 10 monedas. Dato extra: la catedral recibe unos 6 millones de visitantes al año, más de 16.000 cada día." }
+    40: { titulo: "¡40 monedas!", texto: "¡La caja fuerte está casi a tiro! Solo faltan 10 monedas. Dato extra: a la catedral entran unos 6 millones de personas al año, más de 16.000 al día." }
   },
   tipos: {
     obs: { nombre: "Observación", color: "#2f6fb0" },
@@ -24,7 +24,6 @@ window.GYM = {
     leyenda: { nombre: "Leyenda", color: "#a16207" },
     comida: { nombre: "Comida", color: "#be185d" }
   },
-  hotel: { nombre: "Hotel (punto de partida)", lat: 50.92605, lng: 6.96412 },
 
   lugares: [
     {
@@ -66,7 +65,7 @@ window.GYM = {
           texto: "En la Segunda Guerra Mundial le cayeron 14 bombas y siguió en pie, aunque casi toda la ciudad a su alrededor quedó destruida. Se cuenta que los pilotos usaban sus torres para orientarse y por eso no las tiraron.",
           partes: [
             { nivel: "Exploradora", q: "La catedral aguantó, pero un vecino famoso por el que pasan trenes no. ¿Qué construcción de al lado fue destruida en 1945?", a: "El puente Hohenzollern (lo volaron los propios alemanes).", pista: "Miradlo desde la plaza: está lleno de candados." },
-            { nivel: "Experta", q: "Buscad en la fachada piedras más claras o de otro color. ¿Qué creéis que son?", a: "Parches de reparaciones. Uno de ellos, el \"Plombe\", es de ladrillo y se puso deprisa durante la guerra.", pista: "Mirad la parte baja de la torre norte (la de la izquierda mirando la fachada)." }
+            { nivel: "Experta", q: "Buscad en la fachada piedras más claras o de otro color. ¿Qué creéis que son?", a: "Parches de reparaciones. El más famoso, la \"Domplombe\", se tapó deprisa con ladrillos durante la guerra y se recubrió de piedra en 2005.", pista: "Mirad la parte baja de la torre norte (la de la izquierda mirando la fachada)." }
           ],
           historia: "En 1945 alrededor del 90 % del centro de Colonia estaba en ruinas. Las fotos de la catedral sola, en pie entre escombros, dieron la vuelta al mundo. Las obras de reparación no han terminado nunca: siempre hay andamios en algún sitio." },
         { id: "dom-torre", t: "acertijo", c: 2, opcional: true, titulo: "533 escalones (opcional, de pago)",
@@ -158,7 +157,7 @@ window.GYM = {
             { nivel: "Exploradora", q: "Encontrad 3 duendes en la decoración de los puestos." },
             { nivel: "Experta", q: "Encontrad también la oficina de correos de Navidad, que usa sellos de duendes." }
           ],
-          historia: "Los duendes de este mercadillo llevan gorros puntiagudos rojos. Cada año el mercadillo cuenta una parte de la leyenda en carteles por los caminos." },
+          historia: "La leyenda se hizo famosa en 1836 con un poema de August Kopisch. Termina con una queja: desde que se fueron los duendes, cada uno tiene que hacerse su propio trabajo." },
         { id: "he-puesto", t: "duo", c: 2, titulo: "Adivina el puesto",
           duo: { irene: "Elige un puesto en secreto y descríbeselo a Julia sin decir qué vende. Luego te toca adivinar a ti.", julia: "Adivina el puesto que te describe Irene. Luego elige tú uno y descríbeselo sin decir qué vende." },
           partes: [{ nivel: "Las dos", q: "¿Habéis acertado las dos?" }],
@@ -183,7 +182,7 @@ window.GYM = {
         { id: "ri-casas", t: "foto", c: 1, foto: true, titulo: "Casas de colores", donde: "Fischmarkt, junto al río.",
           texto: "La foto de las casas estrechas y de colores del Fischmarkt, con la torre de Groß St. Martin detrás.",
           partes: [{ nivel: "Las dos", q: "¿Cuántas casas de colores distintos caben en vuestra foto?" }],
-          historia: "Casi todo el casco antiguo quedó destruido en la guerra. Estas casas se reconstruyeron en los años 50 imitando las antiguas, que eran tan estrechas porque se pagaban impuestos según el ancho de la fachada." },
+          historia: "Casi todo el casco antiguo quedó destruido en la guerra. Estas casas se reconstruyeron en los años 50 imitando las antiguas, que eran tan estrechas porque dentro de la muralla había muy poco sitio." },
         { id: "ri-agua", t: "obs", c: 2, titulo: "Hasta aquí llegó el agua",
           texto: "En algunas fachadas del casco antiguo hay placas con líneas y años que marcan hasta dónde subió el Rin en las inundaciones.",
           partes: [{ nivel: "Las dos", q: "Encontrad una y apuntad el año más antiguo.", respuestaLibre: true, pista: "Mirad las fachadas del Fischmarkt y las calles que bajan al río, a la altura de la cabeza o más arriba." }],
@@ -199,7 +198,7 @@ window.GYM = {
     {
       id: "puerto", n: 6, nombre: "El puerto y el Museo del Chocolate", aleman: "Rheinauhafen / Schokoladenmuseum",
       puntos: [[50.93210, 6.96440], [50.92960, 6.96420]],
-      llegada: "Esto era un puerto lleno de grúas y almacenes. Hoy hay tres edificios con forma de grúa al revés, los Kranhäuser, y un museo del chocolate. Está al lado del hotel.",
+      llegada: "Esto era un puerto lleno de grúas y almacenes. Hoy hay tres edificios con forma de grúa al revés, los Kranhäuser, y un museo del chocolate.",
       aviso: "Museo del Chocolate (opcional): 29-30 dic y 1 ene 10:00-18:00; 31 dic 10:00-16:00. Mercado de Año Nuevo del puerto: 26 dic - 3 ene, gratis.",
       retos: [
         { id: "po-gruas", t: "obs", c: 1, titulo: "Grúas gigantes", donde: "Los tres edificios Kranhäuser, en el muelle.",
@@ -233,7 +232,7 @@ window.GYM = {
         { id: "47-himno", t: "acertijo", c: 2, titulo: "Un himno misterioso", donde: "Fachada del edificio 4711, en Glockengasse.",
           texto: "En la fachada hay un carillón que suena a las horas en punto, de 9 a 19 horas. Salen figuritas de soldados.",
           partes: [{ nivel: "Las dos", q: "Escuchad el himno: ¿de qué país es?", a: "De Francia: es la Marsellesa.", pista: "Mirad los uniformes de las figuritas." }],
-          historia: "Es un homenaje a los franceses, que ocupaban la ciudad cuando nació el perfume." },
+          historia: "Los franceses ocuparon Colonia en 1794, cuando nacía la marca. Después del himno suena otra melodía, \"Treuer Husar\", muy querida en la ciudad." },
         { id: "47-huele", t: "obs", c: 1, dentro: true, titulo: "Huele a Colonia",
           texto: "Entrad en la tienda y buscad la fuente de la que sale agua de colonia.",
           partes: [
@@ -250,8 +249,8 @@ window.GYM = {
       retos: [
         { id: "ro-puerta", t: "obs", c: 1, foto: true, titulo: "La puerta de hace 2.000 años", donde: "En la plaza de la catedral, lado norte (hacia la estación).",
           texto: "En la plaza de la catedral hay un arco de piedra que era la puerta norte de la ciudad romana. Encontradlo y haced una foto pasando por debajo.",
-          partes: [{ nivel: "Experta", q: "Bonus: en el arco hay letras grabadas. ¿Qué abreviatura de tres letras, que es el nombre de la ciudad, veis?", a: "CCAA: Colonia Claudia Ara Agrippinensium.", pista: "Son todo mayúsculas, como en las monedas romanas." }],
-          historia: "Es una copia de una parte del arco original, que está en el Museo Romano-Germánico. La muralla romana de Colonia medía casi 4 km y tenía 9 puertas." },
+          partes: [{ nivel: "Las dos", q: "Es bastante estrecho para ser la entrada de una gran ciudad. ¿Por qué será?", a: "Porque era solo el paso lateral, para la gente a pie. Los carros entraban por un arco central mucho más grande.", pista: "Pensad en quién pasaba por aquí y quién necesitaba más sitio." }],
+          historia: "El arco central, el de los carros, medía más de 5 metros de ancho y llevaba grabadas las letras CCAA, las iniciales de la ciudad romana. Se conserva en el Museo Romano-Germánico. La muralla romana medía casi 4 km." },
         { id: "ro-torre", t: "foto", c: 1, foto: true, titulo: "La torre con dibujos", donde: "Römerturm, en la esquina de Zeughausstraße con St.-Apern-Straße.",
           texto: "Es una torre romana con dibujos hechos con piedras de colores.",
           partes: [{ nivel: "Exploradora", q: "Dibujad una de las figuras en una servilleta y fotografiad el dibujo junto a la torre." }],

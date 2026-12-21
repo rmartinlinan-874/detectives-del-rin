@@ -1,65 +1,54 @@
-// Avatares dibujados de detective (SVG). Cada uno es una combinación de piel, pelo, sombrero y abrigo.
+// Retratos en plantilla (stencil), como los carteles pegados en la calle.
+// El número de cada uno se guarda en el progreso: no cambiar el orden.
 (function () {
+  const N = "#111", B = "#fff";
   const A = [
-    { nombre: "Sherlock", fondo: "#f6d6a8", piel: "#f1c7a0", pelo: "#b5481f", peinado: "largo", sombrero: "cazador", somb: "#8a5a2b", abrigo: "#7a4b25", lupa: true },
-    { nombre: "La Artista", fondo: "#e3d4f5", piel: "#e0b08a", pelo: "#2b1d16", peinado: "mono", sombrero: "boina", somb: "#6b2fa3", abrigo: "#3d2a6b", lupa: true },
-    { nombre: "Gorra Azul", fondo: "#cfe6f7", piel: "#f5d2b5", pelo: "#e8c35a", peinado: "coleta", sombrero: "gorra", somb: "#1f5fa8", abrigo: "#d6452f", lupa: true },
-    { nombre: "Misterio", fondo: "#d9d9d9", piel: "#c98d63", pelo: "#5a3520", peinado: "rizos", sombrero: "fedora", somb: "#222222", abrigo: "#3a3a3a", lupa: true },
-    { nombre: "La Exploradora", fondo: "#d4ecd6", piel: "#8d5a3b", pelo: "#151515", peinado: "trenzas", sombrero: "cazador", somb: "#3f7a4a", abrigo: "#c49a3c", lupa: true },
-    { nombre: "Gafas Listas", fondo: "#fbe2c8", piel: "#f3cfb0", pelo: "#c4561e", peinado: "corto", sombrero: "ninguno", somb: "#000", abrigo: "#1d6f6a", gafas: true, lupa: true },
-    { nombre: "Pompón", fondo: "#fbd3d3", piel: "#f6d7bf", pelo: "#f0d27a", peinado: "largo", sombrero: "gorro", somb: "#c62828", abrigo: "#f2f2f2", lupa: true },
-    { nombre: "Ninja del Rin", fondo: "#cde3e9", piel: "#a9744f", pelo: "#2a1a10", peinado: "corto", sombrero: "cinta", somb: "#12355b", abrigo: "#12355b", gafas: true, lupa: true }
+    { nombre: "Capucha", fondo: "#e4002b", pieza: "capucha", ojos: "abiertos" },
+    { nombre: "Boina", fondo: "#ffe100", pieza: "boina", ojos: "abiertos" },
+    { nombre: "Visera", fondo: "#00a0c6", pieza: "visera", ojos: "sombra" },
+    { nombre: "Noir", fondo: "#d9d9d6", pieza: "fedora", ojos: "sombra" },
+    { nombre: "Cascos", fondo: "#ff7a00", pieza: "cascos", ojos: "abiertos" },
+    { nombre: "Gafas", fondo: "#ffe100", pieza: "bob", ojos: "gafas" },
+    { nombre: "Gorro", fondo: "#e4002b", pieza: "gorro", ojos: "abiertos" },
+    { nombre: "Bufanda", fondo: "#00a0c6", pieza: "bufanda", ojos: "abiertos" }
   ];
-
-  function pelo(a, capa) {
-    const c = a.pelo;
-    if (capa === "detras") {
-      if (a.peinado === "largo") return `<path d="M27 44 Q24 72 30 84 L70 84 Q76 72 73 44 Z" fill="${c}"/>`;
-      if (a.peinado === "trenzas") return `<rect x="24" y="50" width="9" height="30" rx="4.5" fill="${c}"/><rect x="67" y="50" width="9" height="30" rx="4.5" fill="${c}"/><circle cx="28.5" cy="82" r="4" fill="#d6452f"/><circle cx="71.5" cy="82" r="4" fill="#d6452f"/>`;
-      if (a.peinado === "coleta") return `<path d="M70 40 Q86 50 78 72 Q74 60 68 52 Z" fill="${c}"/>`;
-      if (a.peinado === "rizos") return `<circle cx="29" cy="52" r="8" fill="${c}"/><circle cx="71" cy="52" r="8" fill="${c}"/><circle cx="31" cy="63" r="7" fill="${c}"/><circle cx="69" cy="63" r="7" fill="${c}"/>`;
-      return "";
-    }
-    // delante (flequillo)
-    if (a.peinado === "mono") return `<circle cx="50" cy="20" r="9" fill="${c}"/><path d="M30 44 Q32 26 50 26 Q68 26 70 44 Q60 34 50 35 Q40 34 30 44Z" fill="${c}"/>`;
-    if (a.peinado === "corto") return `<path d="M30 46 Q30 26 50 26 Q70 26 70 46 Q64 36 56 36 Q50 40 42 36 Q34 38 30 46Z" fill="${c}"/>`;
-    return `<path d="M30 46 Q31 27 50 27 Q69 27 70 46 Q62 37 50 36 Q38 37 30 46Z" fill="${c}"/>`;
-  }
-
-  function sombrero(a) {
-    const s = a.somb;
-    switch (a.sombrero) {
-      case "cazador": return `<path d="M28 36 Q30 18 50 17 Q70 18 72 36 Z" fill="${s}"/><path d="M24 37 Q50 30 76 37 Q50 42 24 37Z" fill="${s}" opacity=".85"/><path d="M33 26 L67 26" stroke="#0003" stroke-width="2"/><circle cx="50" cy="17" r="3" fill="${s}"/>`;
-      case "boina": return `<ellipse cx="46" cy="28" rx="25" ry="9" fill="${s}"/><circle cx="46" cy="19" r="2.5" fill="${s}"/>`;
-      case "gorra": return `<path d="M29 36 Q30 18 50 18 Q70 18 71 36 Z" fill="${s}"/><path d="M50 34 Q70 32 84 38 Q70 40 52 38Z" fill="${s}"/><circle cx="50" cy="18" r="2.5" fill="#fff"/>`;
-      case "fedora": return `<rect x="31" y="18" width="38" height="16" rx="5" fill="${s}"/><rect x="31" y="28" width="38" height="4" fill="#b8860b"/><ellipse cx="50" cy="34" rx="28" ry="5" fill="${s}"/>`;
-      case "gorro": return `<path d="M29 38 Q30 16 50 16 Q70 16 71 38 Z" fill="${s}"/><rect x="28" y="33" width="44" height="7" rx="3.5" fill="#fff"/><circle cx="50" cy="13" r="6" fill="#fff"/>`;
-      case "cinta": return `<rect x="29" y="33" width="42" height="6" rx="3" fill="${s}"/><path d="M70 36 L80 32 L78 41Z" fill="${s}"/>`;
-      default: return "";
-    }
-  }
-
+  const largo = `<path d="M29 40Q26 22 50 21Q74 22 71 40L76 82L64 86L60 50H40L36 86L24 82Z" fill="${N}"/>`;
+  const flequillo = `<path d="M32 47Q30 25 51 24Q70 25 68 47Q64 37 55 33Q48 41 32 47Z" fill="${N}"/>`;
+  const DETRAS = {
+    capucha: `<path d="M50 9Q79 14 78 52L86 100H14L22 52Q21 14 50 9Z" fill="${N}"/>`,
+    boina: `<path d="M30 38H70L73 68Q62 74 60 64H40Q38 74 27 68Z" fill="${N}"/>`,
+    visera: `<path d="M30 34H70L72 50Q90 58 82 88Q77 76 66 66H34Z" fill="${N}"/>`,
+    fedora: largo, cascos: largo, gorro: largo,
+    bob: `<path d="M27 68Q22 20 50 18Q78 20 73 68L60 70H40Z" fill="${N}"/>`,
+    bufanda: `<path d="M29 58Q24 22 50 19Q76 22 71 58Z" fill="${N}"/><circle cx="50" cy="14" r="9" fill="${N}"/>`
+  };
+  const DELANTE = {
+    capucha: `<path d="M50 14Q72 18 71 52Q70 30 50 25Q30 30 29 52Q28 18 50 14Z" fill="${N}"/><path d="M35 45Q36 30 52 28Q45 40 35 45Z" fill="${N}"/>`,
+    boina: `${flequillo}<path d="M25 31Q24 13 52 12Q80 14 77 27Q60 24 25 31Z" fill="${N}"/><path d="M50 13L53 6" stroke="${N}" stroke-width="3"/>`,
+    visera: `<path d="M30 39Q29 15 50 15Q71 15 70 39Z" fill="${N}"/><path d="M29 37Q48 31 71 37L79 44Q50 38 27 45Z" fill="${N}"/><path d="M45 21h10v9h-10z" fill="${B}"/>`,
+    fedora: `<path d="M32 32L36 12Q50 17 64 12L68 32Z" fill="${N}"/><path d="M33 27H67L68 32H32Z" fill="${B}"/><path d="M15 36Q50 26 85 36Q70 44 50 41Q30 44 15 36Z" fill="${N}"/>`,
+    cascos: `${flequillo}<path d="M27 50Q22 15 50 14Q78 15 73 50" fill="none" stroke="${N}" stroke-width="5"/><rect x="21" y="43" width="11" height="20" rx="5" fill="${B}" stroke="${N}" stroke-width="3"/><rect x="68" y="43" width="11" height="20" rx="5" fill="${B}" stroke="${N}" stroke-width="3"/>`,
+    bob: `<path d="M31 45V30Q50 20 69 30V45Q50 37 31 45Z" fill="${N}"/>`,
+    gorro: `<path d="M30 38Q28 11 50 11Q72 11 70 38Z" fill="${N}"/><path d="M28 31H72V41H28Z" fill="${B}" stroke="${N}" stroke-width="2.5"/><path d="M36 32v8M43 32v8M50 32v8M57 32v8M64 32v8" stroke="${N}" stroke-width="2"/>`,
+    bufanda: `${flequillo}<path d="M29 56Q50 64 71 55L74 78Q50 90 26 78Z" fill="${N}"/><path d="M33 64Q50 71 68 63M31 72Q50 80 70 71" stroke="${B}" stroke-width="2" fill="none"/>`
+  };
+  const OJOS = {
+    abiertos: `<path d="M35 43L46 42M54 42L65 43" stroke="${N}" stroke-width="2.6"/><path d="M35 50Q40 45 46 50Q40 53 35 50ZM54 50Q60 45 65 50Q60 53 54 50Z" fill="${N}"/>`,
+    sombra: `<path d="M31 40H69V48Q61 54 52 48H48Q39 54 31 48Z" fill="${N}"/>`,
+    gafas: `<path d="M32 44H48V50Q40 60 33 51ZM52 44H68L67 51Q60 60 52 50Z" fill="${N}"/><path d="M46 46H54" stroke="${N}" stroke-width="3"/><path d="M36 47L41 47M56 47L61 47" stroke="${B}" stroke-width="2"/>`
+  };
   function svg(i, size) {
-    const a = A[((i | 0) % A.length + A.length) % A.length];
-    const sz = size || 64;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${sz}" height="${sz}" role="img" aria-label="Detective ${a.nombre}">
-<circle cx="50" cy="50" r="50" fill="${a.fondo}"/>
-${pelo(a, "detras")}
-<path d="M20 100 Q22 74 50 72 Q78 74 80 100Z" fill="${a.abrigo}"/>
-<path d="M50 72 L42 100 M50 72 L58 100" stroke="#0002" stroke-width="2"/>
-<path d="M40 74 L50 84 L60 74" fill="#fff" opacity=".9"/>
-<rect x="45" y="62" width="10" height="12" fill="${a.piel}"/>
-<ellipse cx="50" cy="48" rx="20" ry="21" fill="${a.piel}"/>
-${pelo(a, "delante")}
-<circle cx="42.5" cy="50" r="2.6" fill="#222"/><circle cx="57.5" cy="50" r="2.6" fill="#222"/>
-<circle cx="43.3" cy="49.2" r=".8" fill="#fff"/><circle cx="58.3" cy="49.2" r=".8" fill="#fff"/>
-${a.gafas ? `<g fill="none" stroke="#222" stroke-width="1.8"><circle cx="42.5" cy="50" r="6"/><circle cx="57.5" cy="50" r="6"/><path d="M48.5 50 L51.5 50"/></g>` : ""}
-<circle cx="36" cy="57" r="3.2" fill="#f28b82" opacity=".55"/><circle cx="64" cy="57" r="3.2" fill="#f28b82" opacity=".55"/>
-<path d="M44 59 Q50 64 56 59" stroke="#7a3b2e" stroke-width="2" fill="none" stroke-linecap="round"/>
-${sombrero(a)}
-${a.lupa ? `<g transform="rotate(-30 78 78)"><rect x="75.5" y="80" width="5" height="16" rx="2.5" fill="#6b3e1d"/><circle cx="78" cy="74" r="10" fill="#bfe3ff" fill-opacity=".55" stroke="#c8961e" stroke-width="3.5"/><path d="M73 70 Q76 67 80 68" stroke="#fff" stroke-width="2" fill="none"/></g>` : ""}
-</svg>`;
+    const a = A[((i | 0) % A.length + A.length) % A.length], z = size || 64;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${z}" height="${z}" role="img" aria-label="${a.nombre}">
+<rect width="100" height="100" fill="${a.fondo}"/>${DETRAS[a.pieza]}
+<path d="M12 100Q16 82 41 78H59Q84 82 88 100Z" fill="${N}"/>
+<path d="M42 66H58V80L50 90L42 80Z" fill="${B}"/>
+<path d="M32 34Q50 24 68 34L67 57Q63 73 50 77Q37 73 33 57Z" fill="${B}"/>
+<path d="M68 34L67 57Q63 73 50 77Q59 66 60 54Q66 48 63 34Z" fill="${N}"/>
+${OJOS[a.ojos]}
+<path d="M51 47L54 59L48 60" fill="none" stroke="${N}" stroke-width="2"/>
+<path d="M43 66Q47 63 50 65Q53 63 57 66Q50 71 43 66Z" fill="${N}"/>
+${DELANTE[a.pieza]}</svg>`;
   }
-
   window.AVATARES = { lista: A, svg };
 })();

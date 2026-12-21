@@ -4,7 +4,15 @@
 
 // >>> Pega aquí la configuración de Firebase (Configuración del proyecto > Tus apps) <<<
 export const FIREBASE_CONFIG = null;
-export const EQUIPO = "rin-7454b27c45bddcb8";
+// La clave del equipo NO va en el código (es público). Llega una sola vez abriendo
+// el enlace privado  .../detectives-del-rin/#equipo-CLAVE  y se queda en el móvil.
+const LS_EQ = "gym.equipo";
+try {
+  const m = location.hash.match(/^#equipo-([a-z0-9]{16,64})$/);
+  if (m) { localStorage.setItem(LS_EQ, m[1]); history.replaceState(null, "", "#mapa"); }
+} catch {}
+const EQUIPO = (() => { try { return localStorage.getItem(LS_EQ); } catch { return null; } })();
+const COMPARTIR = !!(FIREBASE_CONFIG && EQUIPO);
 
 const COLS = ["hechos", "fotos", "jugadoras", "config", "predicciones"];
 const LS_STATE = "gym.state.v1";
@@ -18,7 +26,7 @@ export function crearStore(onChange, onStatus) {
   COLS.forEach(c => { if (!state[c]) state[c] = {}; });
   let outbox = lsGet(LS_OUT, []);
   let fb = null; // { db, doc, setDoc, deleteDoc }
-  let status = FIREBASE_CONFIG ? "conectando" : "local";
+  let status = COMPARTIR ? "conectando" : "local";
   const emit = () => { lsSet(LS_STATE, state); onChange(state); };
   const setStatus = s => { status = s; onStatus && onStatus(s, outbox.length); };
 
@@ -49,7 +57,7 @@ export function crearStore(onChange, onStatus) {
   }
 
   async function conectar() {
-    if (!FIREBASE_CONFIG) { setStatus("local"); return; }
+    if (!COMPARTIR) { setStatus("local"); return; }
     try {
       const fs = await import("./firebase.js");
       const fapp = fs.initializeApp(FIREBASE_CONFIG);
@@ -80,7 +88,7 @@ export function crearStore(onChange, onStatus) {
   }
 
   addEventListener("online", () => { if (!fb) conectar(); else setStatus("ok"); });
-  addEventListener("offline", () => setStatus(FIREBASE_CONFIG ? "sin-red" : "local"));
+  addEventListener("offline", () => setStatus(COMPARTIR ? "sin-red" : "local"));
 
   emit();
   conectar();

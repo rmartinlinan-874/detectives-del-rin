@@ -1,12 +1,12 @@
 // Guarda la web en el móvil para que funcione sin cobertura.
-const V = "gym-v1";
-const APP = ["./", "index.html", "styles.css", "app.js", "sync.js", "data.js", "avatars.js", "firebase.js",
+const V = "gym-v2";
+const APP = ["./", "index.html", "styles.css", "app.js", "sync.js", "data.js", "avatars.js", "caso.js", "firebase.js",
   "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
-  "vendor/leaflet.js", "vendor/leaflet.css", "vendor/baloo-2-latin-800-normal.woff2",
-  "vendor/nunito-latin-400-normal.woff2", "vendor/nunito-latin-700-normal.woff2"];
+  "vendor/leaflet.js", "vendor/leaflet.css", "vendor/anton-latin-400-normal.woff2", "vendor/archivo-latin-400-normal.woff2",
+  "vendor/archivo-latin-700-normal.woff2", "vendor/permanent-marker-latin-400-normal.woff2"];
 const TILES = "gym-tiles";
 
-self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(APP.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== TILES).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -23,10 +23,6 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (u.origin !== location.origin) return;
-  // App: responde al momento con lo guardado y actualiza en segundo plano
-  e.respondWith(caches.open(V).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: true });
-    const red = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => null);
-    return hit || (await red) || (await c.match("index.html")) || Response.error();
-  }));
+  // App: siempre la versión guardada completa. Para publicar cambios hay que subir el número de V.
+  e.respondWith(caches.open(V).then(async c => (await c.match(e.request, { ignoreSearch: true })) || fetch(e.request).catch(async () => (await c.match("index.html")) || Response.error())));
 });
