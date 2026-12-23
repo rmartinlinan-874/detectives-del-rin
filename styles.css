@@ -226,3 +226,22 @@ textarea.campo-in{min-height:84px}
 @media (min-width:700px){main,.hoja-panel{max-width:680px;margin-inline:auto}#tabs{max-width:680px;margin-inline:auto}.elige{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .espera{flex:none;font-weight:700;background:var(--am);padding:4px 9px}
 #tabs a.avisa:not(.on){background:var(--am);color:var(--n)}
+
+/* Operación Monito y Pollito */
+.alarma{position:fixed;inset:0;z-index:75;background:var(--puntos),var(--rojo);color:var(--b);overflow-y:auto;display:flex;padding:calc(20px + var(--sup)) 20px calc(20px + var(--inf))}
+.alarma>div{margin:auto;width:100%;max-width:440px;display:grid;gap:22px}
+.alarma h1{font-size:clamp(48px,18vw,96px);line-height:1;margin:0}
+.alarma .manus{font-size:21px}
+.alarma .boton{background:var(--n);font:400 21px/1.15 var(--t)}
+.alarma.suena{animation:luz 1.6s ease-in-out infinite}
+@keyframes luz{50%{background-color:#8f001b}}
+.carne{background:var(--b);color:var(--n);border:3px solid var(--n);margin:12px 0}
+.alarma .carne{margin:0}
+.carne-cab{background:var(--n);color:var(--b);font:400 18px/1 var(--t);padding:9px 12px;display:flex;justify-content:space-between}
+.carne-cab span{font-family:var(--m);color:#ff4d68}
+.carne-cuerpo{display:flex;gap:12px;padding:12px}
+.carne-cuerpo svg{flex:none;border:2px solid var(--n)}
+.carne-cuerpo h3{font-size:24px;margin:0 0 6px}
+.carne-cuerpo p{margin:0 0 4px;font-size:15px;line-height:1.35}
+.carne-frase{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--am);padding:8px 12px}
+.posdata{background:var(--am)}

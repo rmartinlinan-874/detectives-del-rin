@@ -1,5 +1,5 @@
 // Guarda la web en el móvil para que funcione sin cobertura.
-const V = "gym-v4";
+const V = "gym-v5";
 const APP = ["./", "index.html", "styles.css", "app.js", "sync.js", "data.js", "avatars.js", "caso.js", "firebase.js",
   "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png",
   "vendor/leaflet.js", "vendor/leaflet.css", "vendor/anton-latin-400-normal.woff2", "vendor/archivo-latin-400-normal.woff2",

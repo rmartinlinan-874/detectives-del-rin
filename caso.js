@@ -26,6 +26,21 @@ window.CASO = {
       texto: "LAS CIUDADES CRECEN POR CAPAS. BAJO VUESTROS PIES HAY OTRA COLONIA. YO LAS CONOZCO TODAS." }
   },
   final: "Domstadt. La ciudad de la catedral. Así la llaman los que viven aquí, y ahora vosotras también.\n\nMe habéis encontrado. La H es de Heinzelmännchen. Cuando los demás se fueron, yo me quedé a terminar el trabajo. Sigo aquí: arreglo lo que nadie ve y me voy antes de que amanezca.\n\nGuardadme el secreto. Y no tiréis guisantes.\n\nH.",
+  // Broma a mitad del caso: al conseguir "letras" letras salta una alarma y las dos pasan a usar
+  // su nombre en clave en toda la app. La confesión aparece al resolver el caso.
+  operacion: {
+    letras: 3, titulo: "Operación Monito y Pollito",
+    alarma: "Toda Colonia busca a dos detectives llamadas Irene y Julia.\n\nDesde ahora, esas dos no existen.\n\nH.",
+    nombres: "Os he buscado los nombres más temibles que he encontrado: Detective Monito y Detective Pollito.\n\nNadie sospechará jamás de un mono y un pollo.\n\nH.",
+    irene: { clave: "Monito", disfraz: "mono", aleman: "Äffchen", especialidad: "trepar a sitios altos y negarlo todo.", frase: "Ich bin nur ein Äffchen.", traduccion: "Solo soy un monito." },
+    julia: { clave: "Pollito", disfraz: "pollo", aleman: "Küken", especialidad: "decir pío y desaparecer.", frase: "Ich bin nur ein Küken.", traduccion: "Solo soy un pollito." },
+    mision: { id: "op-camuflaje", t: "foto", c: 2, foto: true, titulo: "Misión de camuflaje",
+      texto: "Haceos una foto en plena calle pasando inadvertidas. Vale esconderse, disfrazarse o disimular fatal.",
+      partes: [{ nivel: "Las dos", q: "Si os interrogan, solo podéis responder en alemán. Aprendeos vuestra frase y decídsela al organizador sin mirar y sin reíros.", pista: "Pulsad el altavoz y repetid. La ch de Äffchen suena suave, casi como una j susurrada." }],
+      palabras: ["Ich bin nur ein Äffchen.", "Ich bin nur ein Küken."],
+      historia: "En alemán, la terminación -chen hace pequeñas las cosas: Affe es mono y Äffchen, monito. También está en Heinzelmännchen y en Mädchen, que significa chica." },
+    confesion: "P. D. Nadie os buscaba. Es que me hacía gracia.\n\nLos nombres os los dejo puestos. Os quedan mejor.\n\nH."
+  },
   // Señales con fecha: aparecen ese día y ya no desaparecen. No dan monedas ni caducan.
   senales: [
     { desde: "2026-12-29T09:00", cuando: "29 dic", titulo: "Señal 1", texto: "Ya estáis cerca. Regla número uno de esta ciudad: todos miran la catedral. Mirad también lo que tiene enfrente." },

@@ -37,10 +37,18 @@
     sombra: `<path d="M31 40H69V48Q61 54 52 48H48Q39 54 31 48Z" fill="${N}"/>`,
     gafas: `<path d="M32 44H48V50Q40 60 33 51ZM52 44H68L67 51Q60 60 52 50Z" fill="${N}"/><path d="M46 46H54" stroke="${N}" stroke-width="3"/><path d="M36 47L41 47M56 47L61 47" stroke="${B}" stroke-width="2"/>`
   };
-  function svg(i, size) {
+  // Disfraces de la Operación Monito y Pollito: van detrás o delante del retrato
+  const oreja = x => `<circle cx="${x}" cy="42" r="15" fill="${N}" stroke="${B}" stroke-width="2"/><circle cx="${x}" cy="42" r="8.5" fill="#f2b27a"/>`;
+  const OREJAS = { mono: oreja(17) + oreja(83) };
+  const DISFRAZ = {
+    mono: `<path d="M50 50C60 49 69 56 68 65C67 75 58 78 50 78C42 78 33 75 32 65C31 56 40 49 50 50Z" fill="#f2b27a" stroke="${N}" stroke-width="2.5"/><path d="M46 57v3M54 57v3" stroke="${N}" stroke-width="3" stroke-linecap="round"/><path d="M39 66Q50 75 61 66" fill="none" stroke="${N}" stroke-width="2.5" stroke-linecap="round"/>`,
+    pollo: `<path d="M50 15Q36 10 37 1Q45 3 47 8Q46 0 51 -4Q56 0 54 8Q58 3 65 3Q64 11 50 15Z" fill="#ffe100" stroke="${N}" stroke-width="2.5" transform="translate(0 5)"/>
+<path d="M22 58Q34 50 50 50Q66 50 78 58" fill="none" stroke="${N}" stroke-width="1.5"/><path d="M33 61Q50 46 67 61Q58 66 50 66Q42 66 33 61Z" fill="#ff7a00" stroke="${N}" stroke-width="2.5"/><path d="M38 64Q50 82 62 64Q56 67 50 67Q44 67 38 64Z" fill="#ff7a00" stroke="${N}" stroke-width="2.5"/>`
+  };
+  function svg(i, size, disfraz) {
     const a = A[((i | 0) % A.length + A.length) % A.length], z = size || 64;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${z}" height="${z}" role="img" aria-label="${a.nombre}">
-<rect width="100" height="100" fill="${a.fondo}"/>${DETRAS[a.pieza]}
+<rect width="100" height="100" fill="${a.fondo}"/>${OREJAS[disfraz] || ""}${DETRAS[a.pieza]}
 <path d="M12 100Q16 82 41 78H59Q84 82 88 100Z" fill="${N}"/>
 <path d="M42 66H58V80L50 90L42 80Z" fill="${B}"/>
 <path d="M32 34Q50 24 68 34L67 57Q63 73 50 77Q37 73 33 57Z" fill="${B}"/>
@@ -48,7 +56,7 @@
 ${OJOS[a.ojos]}
 <path d="M51 47L54 59L48 60" fill="none" stroke="${N}" stroke-width="2"/>
 <path d="M43 66Q47 63 50 65Q53 63 57 66Q50 71 43 66Z" fill="${N}"/>
-${DELANTE[a.pieza]}</svg>`;
+${DELANTE[a.pieza]}${DISFRAZ[disfraz] || ""}</svg>`;
   }
   window.AVATARES = { lista: A, svg };
 })();

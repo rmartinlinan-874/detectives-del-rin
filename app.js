@@ -5,7 +5,14 @@ const PIN_INICIAL = "2912"; // se cambia desde el modo organizador
 const RADIO_CERCA = 200; // metros
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const NOMBRES = { irene: "Irene", julia: "Julia", papa: "Organizador" };
+const OP = CASO.operacion;
+// Tras la alarma de H. las dos pasan a llamarse por su nombre en clave en toda la app
+const NOMBRES = {
+  get irene() { return camuflaje() ? "Detective " + OP.irene.clave : "Irene"; },
+  get julia() { return camuflaje() ? "Detective " + OP.julia.clave : "Julia"; },
+  papa: "Organizador"
+};
+const nt = t => camuflaje() ? String(t ?? "").replace(/\bIrene\b/g, OP.irene.clave).replace(/\bJulia\b/g, OP.julia.clave) : t;
 const MI_NIVEL = { irene: "Experta", julia: "Exploradora" };
 
 // ---------- Índice de retos ----------
@@ -13,7 +20,9 @@ const RETOS = {};
 G.lugares.forEach(l => l.retos.forEach(r => RETOS[r.id] = { r, sec: "lugar", lugar: l }));
 G.comodines.forEach(g => g.retos.forEach(r => RETOS[r.id] = { r, sec: "comodines", grupo: g.grupo }));
 G.viaje.forEach(g => g.retos.forEach(r => RETOS[r.id] = { r, sec: "viaje", grupo: g.grupo }));
-const TOTAL = Object.values(RETOS).reduce((s, x) => s + x.r.c, 0);
+RETOS[OP.mision.id] = { r: OP.mision, sec: "secreto", grupo: OP.titulo };
+const TOTAL = Object.values(RETOS).reduce((s, x) => s + (x.sec === "secreto" ? 0 : x.r.c), 0);
+const total = () => TOTAL + (camuflaje() ? OP.mision.c : 0); // la misión secreta no se cuenta hasta que salta la alarma
 
 // ---------- Perfil de este móvil ----------
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
@@ -29,7 +38,11 @@ const cfg = () => Object.assign({ umbral: G.umbral, premioTitulo: "", premioMens
 const hecho = id => S.hechos[id];
 const monedas = () => Object.keys(S.hechos).reduce((s, id) => s + (RETOS[id] ? RETOS[id].r.c : 0), 0);
 const avatarDe = q => (S.jugadoras[q] && S.jugadoras[q].avatar != null) ? S.jugadoras[q].avatar : (q === "irene" ? 0 : 2);
-const av = (q, size) => q === "papa" ? papaSVG(size) : AV.svg(avatarDe(q), size);
+const av = (q, size, disfraz = camuflaje()) => q === "papa" ? papaSVG(size) : AV.svg(avatarDe(q), size, disfraz ? OP[q].disfraz : "");
+const letras = () => G.lugares.filter(l => hecho("caso-" + l.id)).length;
+const operacion = () => letras() >= OP.letras;
+// En los móviles de ellas nada cambia hasta que han visto la alarma
+const camuflaje = () => !!S && operacion() && (perfil?.quien === "papa" || !!vistos.operacion);
 function papaSVG(size) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size || 64}" height="${size || 64}"><rect width="100" height="100" fill="#111"/><text x="50" y="74" text-anchor="middle" font-size="66" font-family="Anton, Impact, sans-serif" fill="#fff">O</text></svg>`;
 }
@@ -94,12 +107,16 @@ let primeraVez = true;
 function alCambiar() {
   if (!S || !store) return;
   // Si hay una hoja abierta, se repinta ella; la vista de debajo solo si no es el mapa (para no reiniciar el mapa)
+  // Si el organizador ha borrado el progreso, los avisos vuelven a salir desde cero
+  const partida = cfg().partida || 0;
+  if (partida > (vistos.partida || 0)) { vistos = { partida }; lsSet("gym.vistos", vistos); }
   if (perfil) pintarPestana();
   if (hojaPila.length) { pintarCabecera(); pintarHoja(); if (ruta() !== "mapa") render(); else actualizarListaMapa(); }
   else if (ruta() === "mapa" && mapa) { pintarCabecera(); actualizarListaMapa(); }
   else render();
   comprobarPredicciones();
   comprobarHitos(primeraVez);
+  comprobarAlarma();
   primeraVez = false;
 }
 
@@ -159,7 +176,7 @@ function vistaBienvenida() {
       <div class="entrada"><p>Alguien en Colonia sabe que venís. Superad retos juntas, descifrad sus mensajes y conseguid ${cfg().umbral} monedas para abrir la caja fuerte.</p>
       <p><b>¿Quién lleva este móvil?</b></p>
       <div class="quien">
-        <button data-q="irene">Irene</button><button data-q="julia">Julia</button>
+        <button data-q="irene">${NOMBRES.irene}</button><button data-q="julia">${NOMBRES.julia}</button>
         <button class="papa" data-q="papa">Organizador</button>
       </div></div></section>`;
     v.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { quienTmp = b.dataset.q; elegido = S.jugadoras[quienTmp]?.avatar ?? null; vistaBienvenida(); });
@@ -180,7 +197,7 @@ function vistaBienvenida() {
   v.innerHTML = `<section class="portada">
     <h1>${NOMBRES[quienTmp]}, elige tu cara</h1>
     <p>Con ella firmarás cada reto. Puedes cambiarla cuando quieras.</p>
-    <div class="elige">${AV.lista.map((a, i) => `<button data-a="${i}" class="${elegido === i ? "sel" : ""}" aria-label="${esc(a.nombre)}">${AV.svg(i, 80)}<span>${esc(a.nombre)}</span>${deOtra === i ? `<em class="de">${NOMBRES[otra]}</em>` : ""}</button>`).join("")}</div>
+    <div class="elige">${AV.lista.map((a, i) => `<button data-a="${i}" class="${elegido === i ? "sel" : ""}" aria-label="${esc(a.nombre)}">${AV.svg(i, 80, camuflaje() ? OP[quienTmp].disfraz : "")}<span>${esc(a.nombre)}</span>${deOtra === i ? `<em class="de">${NOMBRES[otra]}</em>` : ""}</button>`).join("")}</div>
     <div class="fila pegado"><button class="boton oro" id="listo" ${elegido == null ? "disabled" : ""}>Empezar</button><button class="boton claro" id="volver">Volver</button></div>
   </section>`;
   v.querySelectorAll("[data-a]").forEach(b => b.onclick = () => { elegido = +b.dataset.a; vistaBienvenida(); });
@@ -227,7 +244,7 @@ function vistaMapa() {
     <div id="avisoCerca"></div>
     <div id="gpsBox"></div>
     <ul class="lista" id="listaLugares"></ul>
-    <p class="pad" style="color:var(--gris);font-size:15px;margin:0">Sin orden ni horario: id a los sitios que os apetezca y haced los retos que queráis. Hay ${TOTAL} monedas y con ${cfg().umbral} se abre la caja fuerte.</p>`;
+    <p class="pad" style="color:var(--gris);font-size:15px;margin:0">Sin orden ni horario: id a los sitios que os apetezca y haced los retos que queráis. Hay ${total()} monedas y con ${cfg().umbral} se abre la caja fuerte.</p>`;
   mapa = null; marcadores = {}; capaYo = null;
   montarMapa();
   actualizarListaMapa();
@@ -387,16 +404,16 @@ function hojaReto(c, { id }) {
     <span class="vale" style="display:inline-flex;margin-left:6px"><span class="moneda"></span>${r.c} moneda${r.c > 1 ? "s" : ""}</span></div>
     <h2 style="margin-top:8px">${esc(r.titulo)}</h2>
     ${r.donde ? `<p><b>Dónde:</b> ${esc(r.donde)}</p>` : ""}
-    ${r.texto ? `<p style="font-size:17px">${esc(r.texto)}</p>` : ""}`;
+    ${r.texto ? `<p style="font-size:17px">${esc(nt(r.texto))}</p>` : ""}`;
   if (r.duo) {
-    if (yo === "papa") html += `<div class="duo"><p><b>Móvil de Irene:</b> ${esc(r.duo.irene)}</p><p><b>Móvil de Julia:</b> ${esc(r.duo.julia)}</p></div>`;
-    else html += `<div class="duo"><p><b>Reto a dos. Tu mitad, ${NOMBRES[yo]}:</b></p><p style="font-size:17px">${esc(r.duo[yo])}</p>${r.predicciones ? "" : `<p style="font-size:14px">${NOMBRES[yo === "irene" ? "julia" : "irene"]} tiene la otra mitad en su móvil. ¡Hablad!</p>`}</div>`;
+    if (yo === "papa") html += `<div class="duo"><p><b>Móvil de ${NOMBRES.irene}:</b> ${esc(nt(r.duo.irene))}</p><p><b>Móvil de ${NOMBRES.julia}:</b> ${esc(nt(r.duo.julia))}</p></div>`;
+    else html += `<div class="duo"><p><b>Reto a dos. Tu mitad, ${NOMBRES[yo]}:</b></p><p style="font-size:17px">${esc(nt(r.duo[yo]))}</p>${r.predicciones ? "" : `<p style="font-size:14px">${NOMBRES[yo === "irene" ? "julia" : "irene"]} tiene la otra mitad en su móvil. ¡Hablad!</p>`}</div>`;
   }
   r.partes.forEach((p, i) => {
     const mia = MI_NIVEL[yo] === p.nivel;
     const kp = `${id}:${i}:p`;
     const verA = h || yo === "papa"; // ellas ven la solución al recibir las monedas
-    html += `<div class="parte ${mia ? "mia" : ""}"><div class="nivel">${esc(p.nivel)}${mia ? " · tu parte" : ""}</div><p>${esc(p.q)}</p>
+    html += `<div class="parte ${mia ? "mia" : ""}"><div class="nivel">${esc(p.nivel)}${mia ? " · tu parte" : ""}</div><p>${esc(nt(p.q))}</p>
       <div class="mini">${p.pista && !desvelado[kp] ? `<button data-pista="${kp}">Pista</button>` : ""}</div>
       ${p.pista && desvelado[kp] ? `<div class="desvela pista">Pista: ${esc(p.pista)}</div>` : ""}
       ${p.a && verA ? `<div class="desvela">Respuesta: ${esc(p.a)}</div>` : ""}
@@ -415,7 +432,7 @@ function hojaReto(c, { id }) {
   }
   if (h) {
     const quien = h.by;
-    html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : AV.svg(avatarDe("irene"), 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : (NOMBRES[quien] || "El equipo")} · ${esc(hora(h.at))}${h.resp ? `<br>Respuesta: ${esc(h.resp)}` : ""}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>
+    html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : av("irene", 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : (NOMBRES[quien] || "El equipo")} · ${esc(hora(h.at))}${h.resp ? `<br>Respuesta: ${esc(h.resp)}` : ""}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>
       <div class="caja historia"><h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p></div>${lugar ? avisoCaso(lugar.id) : ""}
       ${yo === "papa" ? `<button class="discreto" id="desmarcar">Quitar estas monedas</button>` : ""}`;
   } else if (yo === "papa") {
@@ -543,6 +560,7 @@ function vistaLista(sec) {
       <p>${sec === "comodines" ? "Para el hotel, las comidas, el tranvía o la calle." : "Funcionan sin conexión, también en modo avión."}</p>
       ${sec === "comodines" ? `<button class="boton azul" id="azar" style="margin-top:14px">Sacar un reto al azar</button>` : ""}</div>
     <div class="partes2"><a href="#comodines" class="${sec === "comodines" ? "on" : ""}">En Colonia</a><a href="#viaje" class="${sec === "viaje" ? "on" : ""}">Antes de llegar</a></div>
+    ${sec === "comodines" && camuflaje() ? `<div class="grupo"><h2>${esc(OP.titulo)}</h2>${filaReto(OP.mision)}</div>` : ""}
     ${grupos.map(g => `<div class="grupo"><h2>${esc(g.grupo)}</h2>${g.retos.map(filaReto).join("")}</div>`).join("")}`;
   $("#view").querySelectorAll("[data-r]").forEach(b => b.onclick = () => abrirReto(b.dataset.r));
   const az = $("#azar"); if (az) az.onclick = () => abrirHoja({ tipo: "azar", id: String(Date.now()) });
@@ -641,7 +659,9 @@ function vistaCaso() {
   $("#view").innerHTML = `<div class="cabeza caso"><span class="firma" aria-hidden="true">H.</span><h1>¿Quién es H.?</h1><p>${esc(CASO.intro)}</p></div>
     <div class="letras" aria-label="Letras descubiertas">${G.lugares.map(l => { const d = fin || descifrado(l.id); return `<span class="${d ? "si" : tieneMensaje(l.id) ? "lista-ya" : ""}">${d ? CASO.mensajes[l.id].letra : l.n}</span>`; }).join("")}</div>
     <div class="grupo">
-    ${fin ? `<div class="caja historia"><div class="manus">${esc(CASO.final)}</div></div>` : n >= 4 ? `<form id="fpal" class="caja"><label class="campo" for="palabra" style="margin-top:0">¿Qué palabra alemana forman las 8 letras?</label><input class="campo-in" id="palabra" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="boton oro ancho" style="margin-top:10px">Resolver el caso</button></form>` : `<p>Con 4 letras ya podéis intentar adivinar la palabra. No hace falta ir a los 8 lugares.</p>`}
+    ${fin ? `<div class="caja historia"><div class="manus">${esc(CASO.final)}</div></div>${camuflaje() ? `<div class="caja posdata"><div class="manus">${esc(OP.confesion)}</div></div>` : ""}` : n >= 4 ? `<form id="fpal" class="caja"><label class="campo" for="palabra" style="margin-top:0">¿Qué palabra alemana forman las 8 letras?</label><input class="campo-in" id="palabra" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="boton oro ancho" style="margin-top:10px">Resolver el caso</button></form>` : `<p>Con 4 letras ya podéis intentar adivinar la palabra. No hace falta ir a los 8 lugares.</p>`}
+    ${camuflaje() ? `<h2>${esc(OP.titulo)}</h2>${(perfil.quien === "julia" ? ["julia", "irene"] : ["irene", "julia"]).map(carne).join("")}${filaReto(OP.mision)}` : ""}
+    ${org ? `<div class="caja aviso"><b>${esc(OP.titulo)}</b><p>${operacion() ? "La alarma ya ha saltado." : `La alarma saltará sola en sus móviles cuando tengan ${OP.letras} letras. Llevan ${n}.`}</p><button class="boton claro" id="verAlarma">Ver la alarma</button></div>` : ""}
     <h2>Mensajes</h2>${G.lugares.map(l => { const t = tieneMensaje(l.id), d = descifrado(l.id);
       return `<button class="reto ${d ? "hecho" : ""}" ${t ? `data-caso="${l.id}"` : `data-lug="${l.id}"`}><span class="num">${l.n}</span><span class="txt"><b>${esc(l.nombre)}</b><br><span style="color:var(--gris);font-size:15px">${d ? "Descifrado" : t ? org ? "Ver la solución" : "Mensaje cifrado: toca para abrirlo" : "Haced un reto aquí para conseguirlo"}</span></span></button>`; }).join("")}
     <h2>Señales</h2><p>Mensajes extra de H. que saltan al abrir la app en ciertos momentos del viaje. No hacen falta para resolver el caso.</p>${vis.map(x => `<div class="caja"><p class="kicker">${esc(x.titulo)} · ${esc(x.cuando)}</p><div class="manus">${esc(x.texto)}</div></div>`).join("")}
@@ -649,6 +669,9 @@ function vistaCaso() {
     <p style="color:var(--gris);font-size:14px">H. es un personaje inventado para este juego. No hay nada suyo pintado de verdad en la calle.</p></div>`;
   $("#view").querySelectorAll("[data-caso]").forEach(b => b.onclick = () => abrirHoja({ tipo: "mensaje", id: b.dataset.caso }));
   $("#view").querySelectorAll("[data-lug]").forEach(b => b.onclick = () => abrirLugar(b.dataset.lug));
+  $("#view").querySelectorAll("[data-r]").forEach(b => b.onclick = () => abrirReto(b.dataset.r));
+  $("#view").querySelectorAll("[data-hablar]").forEach(b => b.onclick = () => hablar(b.dataset.hablar));
+  const va = $("#verAlarma"); if (va) va.onclick = () => alarma(true);
   const f = $("#fpal"); if (f) f.onsubmit = e => {
     e.preventDefault(); const i = $("#palabra");
     if (sinTilde(i.value.trim().toUpperCase()) !== CASO.palabra) { vibrar(200); toast("No es esa. Pensad en el apodo de Colonia."); return; }
@@ -690,6 +713,39 @@ function comprobarSenales() {
   vistos[k] = 1; lsSet("gym.vistos", vistos); vibrar([200, 100, 200]);
   modal(`<p class="kicker">H. os ha enviado una señal</p><div class="manus" style="text-align:left">${esc(x.texto)}\n\nH.</div><button class="boton oro ancho" data-ok style="margin-top:16px">Recibido</button>`);
   if (ruta() === "caso") vistaCaso();
+}
+
+// ---------- Operación Monito y Pollito ----------
+function carne(q) {
+  const o = OP[q];
+  return `<div class="carne"><div class="carne-cab">Identidad falsa<span>H.</span></div><div class="carne-cuerpo">${av(q, 116, true)}<div><h3>Detective ${esc(o.clave)}</h3>
+    <p><b>Especialidad:</b> ${esc(o.especialidad)}</p><p><b>En alemán:</b> <span lang="de">${esc(o.aleman)}</span></p></div></div>
+    <div class="carne-frase"><span><b lang="de">${esc(o.frase)}</b><br>${esc(o.traduccion)}</span><button class="altavoz" data-hablar="${esc(o.frase)}" aria-label="Escuchar">${ICO_ALTAVOZ}</button></div></div>`;
+}
+function comprobarAlarma() {
+  clearTimeout(comprobarAlarma.t);
+  if (!operacion() || vistos.operacion) return;
+  // Un momento de margen para que vean la letra que acaban de conseguir
+  comprobarAlarma.t = setTimeout(() => { if (perfil && perfil.quien !== "papa" && operacion() && !vistos.operacion && $("#alarma").hidden) alarma(false); }, 2500);
+}
+function alarma(prueba) {
+  const a = $("#alarma"), yo = perfil.quien;
+  document.activeElement?.blur();
+  a.className = "alarma suena"; a.hidden = false; a.scrollTop = 0; vibrar([400, 150, 400, 150, 400]);
+  a.innerHTML = `<div><h1>Os han descubierto</h1><div class="manus">${esc(OP.alarma)}</div><button class="boton ancho" id="alSigue">¿Y ahora qué?</button></div>`;
+  $("#alSigue").focus();
+  $("#alSigue").onclick = () => {
+    a.className = "alarma"; a.scrollTop = 0;
+    a.innerHTML = `<div><div class="manus">${esc(OP.nombres)}</div>${(prueba ? ["irene", "julia"] : [yo]).map(carne).join("")}<button class="boton ancho" id="alFin">${prueba ? "Cerrar" : "Aceptar mi nueva identidad"}</button></div>`;
+    a.querySelectorAll("[data-hablar]").forEach(b => b.onclick = () => hablar(b.dataset.hablar));
+    $("#alFin").onclick = () => {
+      a.hidden = true; a.innerHTML = "";
+      if (prueba) return;
+      vistos.operacion = 1; lsSet("gym.vistos", vistos); vibrar(60);
+      if (ruta() === "mapa") mapa = null; // para que se repinte también la vista del mapa
+      alCambiar(); toast(`Suerte, ${NOMBRES[yo]}. Tenéis una misión nueva en Caso H.`);
+    };
+  };
 }
 
 // ---------- Reto al azar ----------
@@ -772,9 +828,9 @@ function datosDiploma() {
 function hojaDiploma(c) {
   const d = datosDiploma();
   c.innerHTML = `<div class="diploma"><p class="kicker">Colonia · diciembre 2026 – enero 2027</p><h2>Diploma de las Detectives del Rin</h2>
-    <div class="dos"><div>${av("irene", 200)}Irene</div><div>${av("julia", 200)}Julia</div></div>
+    <div class="dos"><div>${av("irene", 200)}${NOMBRES.irene}</div><div>${av("julia", 200)}${NOMBRES.julia}</div></div>
     <div class="big">${d.monedas}</div><p style="margin-top:0"><b>Monedas de Colonia</b></p>
-    <p>${d.retos} retos, ${d.lugares} lugares y ${d.aleman} retos en alemán${d.aciertos ? `, con ${d.aciertos} predicciones acertadas` : ""}.</p>
+    <p>${d.retos} reto${d.retos === 1 ? "" : "s"}, ${d.lugares} lugar${d.lugares === 1 ? "" : "es"} y ${d.aleman} reto${d.aleman === 1 ? "" : "s"} en alemán${d.aciertos ? `, con ${d.aciertos} predicciones acertadas` : ""}.</p>
     ${resuelto() ? `<div class="sello">Caso H. resuelto</div>` : ""}
     ${d.fotos.length ? `<div class="fotos">${d.fotos.slice(-9).map(f => `<img src="${f.thumb}" alt="">`).join("")}</div>` : ""}
     <p lang="de"><b>Et hätt noch immer jot jejange!</b></p></div>
@@ -792,7 +848,7 @@ async function diplomaPNG(d) {
   T("Colonia · diciembre 2026 – enero 2027", 60, 370, "700 32px Archivo, sans-serif");
   x.drawImage(await svgAImg(av("irene", 480)), 60, 410, 480, 480); x.drawImage(await svgAImg(av("julia", 480)), 540, 410, 480, 480);
   x.fillStyle = "#111"; x.fillRect(60, 890, 960, 90);
-  T("Irene", 84, 957, "56px Anton, sans-serif"); T("Julia", 564, 957, "56px Anton, sans-serif");
+  T(NOMBRES.irene, 84, 957, "56px Anton, sans-serif"); T(NOMBRES.julia, 564, 957, "56px Anton, sans-serif");
   T(String(d.monedas), 60, 1160, "160px Anton, sans-serif"); const mx = 60 + x.measureText(String(d.monedas)).width + 30;
   T("Monedas de Colonia", mx, 1080, "700 36px Archivo, sans-serif");
   T(`${d.retos} retos · ${d.lugares} lugares · ${d.aleman} en alemán`, mx, 1128, "400 32px Archivo, sans-serif");
@@ -816,7 +872,7 @@ function hojaAjustes(c) {
   const est = store.estado(), pen = store.pendientes();
   const txtEstado = { ok: "Sincronizado con el otro móvil", "sin-red": "Sin conexión: todo se guarda en este móvil y se enviará solo", error: "Problema al sincronizar (se reintentará)", local: "Solo en este móvil: la sincronización aún no está activada", conectando: "Conectando…" }[est];
   let h = `<div class="ajustes"><h2>Equipo</h2>
-    <div class="caja"><div class="fila">${av("irene", 56)}<b>Irene</b>${av("julia", 56)}<b>Julia</b></div>
+    <div class="caja"><div class="fila">${["irene", "julia"].map(q => `<span class="fila" style="flex-wrap:nowrap">${av(q, 56)}<b>${NOMBRES[q]}</b></span>`).join("")}</div>
     <p style="margin-top:8px">Este móvil: <b>${NOMBRES[yo]}</b></p>
     <p class="estado"><span class="sync ${est}"></span>${txtEstado}${pen ? ` · ${pen} cambio${pen > 1 ? "s" : ""} pendiente${pen > 1 ? "s" : ""}` : ""}</p>
     <div class="fila">${yo !== "papa" ? `<button class="boton claro" id="cambiarAv">Cambiar mi cara</button>` : ""}<button class="boton claro" id="cambiarQuien">Cambiar de persona</button></div></div>
@@ -827,12 +883,12 @@ function hojaAjustes(c) {
       <p style="font-size:14px;color:var(--gris)">Se ve en los dos móviles al llegar a ${k.umbral} monedas. Puedes cambiarlo hasta el último momento.</p>
       <label class="campo" for="pTit">Premio (titular)</label><input class="campo-in" id="pTit" maxlength="80" value="${esc(k.premioTitulo)}" placeholder="Ej.: ¡Cena especial en el Rin!">
       <label class="campo" for="pMsg">Mensaje para ellas</label><textarea class="campo-in" id="pMsg" maxlength="800" placeholder="Un mensaje vuestro…">${esc(k.premioMensaje)}</textarea>
-      <label class="campo" for="pUmb">Monedas para llegar a la caja fuerte</label><input class="campo-in" id="pUmb" type="number" min="5" max="${TOTAL}" value="${k.umbral}">
+      <label class="campo" for="pUmb">Monedas para llegar a la caja fuerte</label><input class="campo-in" id="pUmb" type="number" min="5" max="${total()}" value="${k.umbral}">
       <label class="campo" for="pPin">PIN del organizador</label><input class="campo-in" id="pPin" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(k.pin || PIN_INICIAL)}">
       <div class="fila" style="margin-top:10px"><button class="boton oro" id="guardarCfg">Guardar</button><button class="boton claro" id="probarCofre">Ver cómo queda</button></div></div>
       <div class="caja"><h3>Predicciones secretas</h3><p>${k.abrirPredicciones ? "Abiertas." : "Se abren solas el 1 de enero, o ahora con este botón."}</p>
       <button class="boton claro" id="togglePred">${k.abrirPredicciones ? "Volver a cerrarlas" : "Abrirlas ya"}</button></div>
-      <div class="caja"><h3>Resumen</h3><p>${monedas()} monedas de ${TOTAL} · ${Object.keys(S.hechos).filter(x => RETOS[x]).length} retos · fotos: ${Object.keys(S.fotos).length}</p>
+      <div class="caja"><h3>Resumen</h3><p>${monedas()} monedas de ${total()} · ${Object.keys(S.hechos).filter(x => RETOS[x]).length} retos · fotos: ${Object.keys(S.fotos).length}</p>
       <p style="font-size:14px;color:var(--gris)">Aquí ves todas las respuestas y las dos mitades de los retos a dos.</p>
       <button class="discreto" id="borrarTodo">Borrar todo el progreso (para empezar de cero)</button></div>`;
   }
@@ -841,7 +897,7 @@ function hojaAjustes(c) {
   $("#cambiarQuien").onclick = () => confirmar("¿Cambiar quién lleva este móvil? El progreso del equipo no se pierde.", "Cambiar", () => { perfil = null; lsSet("gym.perfil", null); cerrarHoja(); });
   if (yo === "papa") {
     $("#guardarCfg").onclick = () => {
-      const umb = Math.max(5, Math.min(TOTAL, parseInt($("#pUmb").value, 10) || G.umbral));
+      const umb = Math.max(5, Math.min(total(), parseInt($("#pUmb").value, 10) || G.umbral));
       const nuevo = { ...(S.config.general || {}), premioTitulo: $("#pTit").value.trim(), premioMensaje: $("#pMsg").value.trim(), umbral: umb };
       const pin = $("#pPin").value.trim(); if (!/^\d{4,6}$/.test(pin)) { toast("El PIN tiene que tener de 4 a 6 cifras"); return; }
       nuevo.pin = pin;
@@ -854,6 +910,7 @@ function hojaAjustes(c) {
     $("#togglePred").onclick = () => store.escribir("config", "general", { ...(S.config.general || {}), abrirPredicciones: !k.abrirPredicciones });
     $("#borrarTodo").onclick = () => confirmar("Se borran todos los retos hechos, fotos y predicciones de los dos móviles. No se puede deshacer.", "Borrar todo", () => {
       ["hechos", "solicitudes", "fotos", "predicciones"].forEach(col => Object.keys(S[col]).forEach(id => store.escribir(col, id, null)));
+      store.escribir("config", "general", { ...(S.config.general || {}), partida: Date.now() });
       toast("Progreso borrado");
     });
   }
