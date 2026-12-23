@@ -27,7 +27,7 @@ const total = () => TOTAL + (camuflaje() ? OP.mision.c : 0); // la misión secre
 // ---------- Perfil de este móvil ----------
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-let perfil = lsGet("gym.perfil", null); // { quien }
+let perfil = lsGet("gym.perfil", null); // { quien, at }
 let seguirSafari = false; // iPhone: usarla en Safari sin instalar
 let vistos = lsGet("gym.vistos", {});  // hitos ya mostrados en este móvil
 
@@ -109,9 +109,14 @@ let primeraVez = true;
 function alCambiar() {
   if (!S || !store) return;
   // Si hay una hoja abierta, se repinta ella; la vista de debajo solo si no es el mapa (para no reiniciar el mapa)
-  // Si el organizador ha borrado el progreso, los avisos vuelven a salir desde cero
+  // Si el organizador ha reiniciado la partida, cada móvil empieza de cero y vuelve a elegir personaje
   const partida = cfg().partida || 0;
   if (partida > (vistos.partida || 0)) { vistos = { partida }; lsSet("gym.vistos", vistos); }
+  if (perfil && (perfil.at || 0) < partida) {
+    perfil = null; quienTmp = null; borrador = {}; lsSet("gym.perfil", null);
+    hojaPila = []; $("#hoja").hidden = true; $("#alarma").hidden = true; $("#modal").hidden = true; document.body.style.overflow = "";
+    vistaActual = null; mapa = null; render(); primeraVez = false; return;
+  }
   if (perfil) pintarPestana();
   if (hojaPila.length) { pintarCabecera(); pintarHoja(); if (ruta() !== "mapa") render(); else actualizarListaMapa(); }
   else if (ruta() === "mapa" && mapa) { pintarCabecera(); actualizarListaMapa(); }
@@ -205,7 +210,7 @@ function vistaBienvenida() {
     v.innerHTML = `<section class="portada"><h1>Organizador</h1><p>Escribe el PIN. Desde aquí das las monedas y eliges el premio.</p>
       <form id="fpin" class="pin"><input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"></form>
       <div class="fila"><button class="boton oro" id="okpin">Entrar</button><button class="boton claro" id="volver">Volver</button></div></section>`;
-    const ok = () => { if ($("#pin").value === (cfg().pin || PIN_INICIAL)) { perfil = { quien: "papa" }; lsSet("gym.perfil", perfil); quienTmp = null; render(); } else { toast("PIN incorrecto"); vibrar(200); } };
+    const ok = () => { if ($("#pin").value === (cfg().pin || PIN_INICIAL)) { perfil = { quien: "papa", at: Date.now() }; lsSet("gym.perfil", perfil); quienTmp = null; render(); } else { toast("PIN incorrecto"); vibrar(200); } };
     $("#fpin").onsubmit = e => { e.preventDefault(); ok(); };
     $("#okpin").onclick = ok; $("#volver").onclick = () => { quienTmp = null; vistaBienvenida(); };
     $("#pin").focus();
@@ -223,7 +228,7 @@ function vistaBienvenida() {
   $("#volver").onclick = () => { quienTmp = null; vistaBienvenida(); };
   $("#listo").onclick = () => {
     store.escribir("jugadoras", quienTmp, { avatar: elegido, at: Date.now() });
-    perfil = { quien: quienTmp }; lsSet("gym.perfil", perfil); quienTmp = null;
+    perfil = { quien: quienTmp, at: Date.now() }; lsSet("gym.perfil", perfil); quienTmp = null;
     location.hash = "#mapa"; render();
     toast(`Estás dentro, ${NOMBRES[perfil.quien]}`);
   };
@@ -923,7 +928,7 @@ function hojaAjustes(c) {
       <button class="boton claro" id="togglePred">${k.abrirPredicciones ? "Volver a cerrarlas" : "Abrirlas ya"}</button></div>
       <div class="caja"><h3>Resumen</h3><p>${monedas()} monedas de ${total()} · ${Object.keys(S.hechos).filter(x => RETOS[x]).length} retos · fotos: ${Object.keys(S.fotos).length}</p>
       <p style="font-size:14px;color:var(--gris)">Aquí ves todas las respuestas y las dos mitades de los retos a dos.</p>
-      <button class="discreto" id="borrarTodo">Borrar todo el progreso (para empezar de cero)</button></div>`;
+      <button class="discreto" id="borrarTodo">Reiniciar la partida</button></div>`;
   }
   c.innerHTML = h + `</div>`;
   const ca = $("#cambiarAv"); if (ca) ca.onclick = () => { cerrarHoja(); quienTmp = yo; elegido = avatarDe(yo); perfil = null; lsSet("gym.perfil", null); render(); };
@@ -942,10 +947,11 @@ function hojaAjustes(c) {
     };
     $("#probarCofre").onclick = () => abrirHoja({ tipo: "cofre", id: "c" });
     $("#togglePred").onclick = () => store.escribir("config", "general", { ...(S.config.general || {}), abrirPredicciones: !k.abrirPredicciones });
-    $("#borrarTodo").onclick = () => confirmar("Se borran todos los retos hechos, fotos y predicciones de los dos móviles. No se puede deshacer.", "Borrar todo", () => {
-      ["hechos", "solicitudes", "fotos", "predicciones"].forEach(col => Object.keys(S[col]).forEach(id => store.escribir(col, id, null)));
-      store.escribir("config", "general", { ...(S.config.general || {}), partida: Date.now() });
-      toast("Progreso borrado");
+    $("#borrarTodo").onclick = () => confirmar("Se borran los retos hechos, las fotos, las predicciones y las caras elegidas. Todos los móviles volverán a elegir personaje. El premio y el PIN se quedan. No se puede deshacer.", "Reiniciar", () => {
+      const partida = Date.now(); perfil.at = partida; lsSet("gym.perfil", perfil); // este móvil sigue como organizador
+      ["hechos", "solicitudes", "fotos", "predicciones", "jugadoras"].forEach(col => Object.keys(S[col]).forEach(id => store.escribir(col, id, null)));
+      store.escribir("config", "general", { ...(S.config.general || {}), partida });
+      toast("Partida reiniciada");
     });
   }
 }

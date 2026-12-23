@@ -62,6 +62,7 @@ export function crearStore(onChange, onStatus) {
   const state = Object.assign({}, ...COLS.map(c => ({ [c]: {} })), lsGet(LS_STATE, {}));
   COLS.forEach(c => { if (!state[c]) state[c] = {}; });
   let outbox = lsGet(LS_OUT, []);
+  let listo = false; // hasta saber si se ha reiniciado la partida no se envía nada
   let fb = null; // { db, doc, setDoc, deleteDoc }
   let status = COMPARTIR ? "conectando" : "local";
   const emit = () => { lsSet(LS_STATE, state); onChange(state); };
@@ -73,7 +74,7 @@ export function crearStore(onChange, onStatus) {
   }
 
   function enviar(op) {
-    if (!fb) return;
+    if (!fb || !listo) return;
     const ref = fb.doc(fb.db, "equipos", EQUIPO, op.col, op.id);
     const p = op.del ? fb.deleteDoc(ref) : fb.setDoc(ref, op.data);
     p.then(() => {
@@ -104,9 +105,17 @@ export function crearStore(onChange, onStatus) {
       } catch { db = fs.getFirestore(fapp); }
       fb = { db, doc: fs.doc, setDoc: fs.setDoc, deleteDoc: fs.deleteDoc };
       COLS.forEach(col => {
-        fs.onSnapshot(fs.collection(db, "equipos", EQUIPO, col), { includeMetadataChanges: false }, snap => {
+        fs.onSnapshot(fs.collection(db, "equipos", EQUIPO, col), { includeMetadataChanges: col === "config" }, snap => {
           const remoto = {};
           snap.forEach(d => { remoto[d.id] = d.data(); });
+          if (col === "config" && !listo && !snap.metadata.fromCache) {
+            // Lo que quedó sin enviar de antes de un reinicio ya no vale
+            const partida = remoto.general?.partida || 0;
+            outbox = outbox.filter(o => o.col === "config" || parseInt(o.k, 10) >= partida);
+            lsSet(LS_OUT, outbox);
+            listo = true;
+            setTimeout(() => outbox.slice().forEach(enviar));
+          }
           // Lo que aún no ha salido de este móvil manda sobre lo remoto.
           const pend = outbox.filter(o => o.col === col);
           state[col] = remoto;
@@ -115,8 +124,6 @@ export function crearStore(onChange, onStatus) {
           setStatus(snap.metadata.fromCache ? "sin-red" : "ok");
         }, e => { console.warn("snap", e); setStatus("error"); });
       });
-      // Reenviar lo que quedó pendiente de otras sesiones
-      outbox.slice().forEach(enviar);
     } catch (e) {
       console.warn("firebase no disponible", e);
       setStatus("sin-red");
