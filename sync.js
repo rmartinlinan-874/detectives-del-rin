@@ -17,11 +17,18 @@ export const FIREBASE_CONFIG = {
 const LS_EQ = "gym.equipo";
 const LS_STATE = "gym.state.v1";
 const LS_OUT = "gym.outbox.v1";
+export const ES_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const INSTALADA = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const RE_EQ = /^#equipo-([a-z0-9]{16,64})$/;
 try {
   const m = location.hash.match(RE_EQ);
-  if (m) { localStorage.setItem(LS_EQ, m[1]); history.replaceState(null, "", "#mapa"); }
+  if (m) { localStorage.setItem(LS_EQ, m[1]);
+    // En Safari se deja el enlace en la dirección: es lo que se guarda al añadir el icono
+    if (!ES_IOS || INSTALADA) history.replaceState(null, "", "#mapa");
+  }
   const eq = localStorage.getItem(LS_EQ);
+  // Si una versión antigua quitó el enlace de la dirección, se repone para poder instalar bien
+  if (eq && ES_IOS && !INSTALADA && !m && !localStorage.getItem("gym.sinInstalar")) history.replaceState(null, "", "#equipo-" + eq);
   if (eq && localStorage.getItem("gym.unido") !== eq) {
     // Al entrar en el equipo, lo que se probó antes en este móvil no se mezcla con el juego
     // de verdad. Solo se conservan los ajustes del organizador (premio, PIN) y las caras.
@@ -41,6 +48,15 @@ const COMPARTIR = !!(FIREBASE_CONFIG && EQUIPO);
 const COLS = ["hechos", "solicitudes", "fotos", "jugadoras", "config", "predicciones"];
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+
+export const hayEquipo = () => !!EQUIPO;
+export const enlaceEquipo = () => RE_EQ.test(location.hash);
+// Pegar a mano el enlace o la clave, por si la app instalada arranca sin ella
+export function unirse(texto) {
+  const m = texto.trim().match(/(?:^|#equipo-)([a-z0-9]{16,64})$/);
+  if (!m) return false;
+  localStorage.setItem(LS_EQ, m[1]); location.reload(); return true;
+}
 
 export function crearStore(onChange, onStatus) {
   const state = Object.assign({}, ...COLS.map(c => ({ [c]: {} })), lsGet(LS_STATE, {}));
@@ -122,20 +138,22 @@ function idb() {
   if (!dbp) dbp = new Promise((res, rej) => {
     const r = indexedDB.open("gym-fotos", 1);
     r.onupgradeneeded = () => r.result.createObjectStore("fotos");
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
+    // El iPhone puede cerrar la base de datos con la app en segundo plano: se vuelve a abrir
+    r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); };
+    r.onerror = () => { dbp = null; rej(r.error); };
   });
   return dbp;
 }
+async function conBase(fn) {
+  try { return await fn(await idb()); } catch { dbp = null; return fn(await idb()); }
+}
 export async function guardarFotoLocal(id, blob) {
   try {
-    const db = await idb();
-    await new Promise((res, rej) => { const t = db.transaction("fotos", "readwrite"); t.objectStore("fotos").put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); });
+    await conBase(db => new Promise((res, rej) => { const t = db.transaction("fotos", "readwrite"); t.objectStore("fotos").put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }));
   } catch (e) { console.warn("idb", e); }
 }
 export async function leerFotoLocal(id) {
   try {
-    const db = await idb();
-    return await new Promise(res => { const r = db.transaction("fotos").objectStore("fotos").get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); });
+    return await conBase(db => new Promise((res, rej) => { const r = db.transaction("fotos").objectStore("fotos").get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => rej(r.error); }));
   } catch { return null; }
 }

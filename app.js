@@ -1,4 +1,4 @@
-import { crearStore, guardarFotoLocal, leerFotoLocal, FIREBASE_CONFIG } from "./sync.js";
+import { crearStore, guardarFotoLocal, leerFotoLocal, FIREBASE_CONFIG, ES_IOS, INSTALADA, hayEquipo, enlaceEquipo, unirse } from "./sync.js";
 
 const G = window.GYM, AV = window.AVATARES, CASO = window.CASO;
 const PIN_INICIAL = "2912"; // se cambia desde el modo organizador
@@ -28,6 +28,7 @@ const total = () => TOTAL + (camuflaje() ? OP.mision.c : 0); // la misión secre
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 let perfil = lsGet("gym.perfil", null); // { quien }
+let seguirSafari = false; // iPhone: usarla en Safari sin instalar
 let vistos = lsGet("gym.vistos", {});  // hitos ya mostrados en este móvil
 
 // ---------- Estado compartido ----------
@@ -92,6 +93,7 @@ const VISTAS = { mapa: vistaMapa, comodines: () => vistaLista("comodines"), viaj
 function ruta() { const h = location.hash.slice(1); return VISTAS[h] && (h !== "validar" || perfil?.quien === "papa") ? h : "mapa"; }
 let vistaActual = null;
 function render() {
+  if (ES_IOS && !INSTALADA && enlaceEquipo() && !seguirSafari) { $("#top").hidden = true; $("#tabs").hidden = true; return vistaInstalar(); }
   if (!perfil) { $("#top").hidden = true; $("#tabs").hidden = true; return vistaBienvenida(); }
   $("#top").hidden = false; $("#tabs").hidden = false;
   pintarCabecera();
@@ -167,6 +169,22 @@ function vistaValidar() {
   v.querySelectorAll("[data-r]").forEach(b => b.onclick = () => abrirReto(b.dataset.r));
 }
 
+// ---------- Instalar en el iPhone y entrar en el equipo ----------
+function vistaInstalar() {
+  $("#view").innerHTML = `<section class="portada"><h1>Instala la app</h1><p>Hazlo desde Safari y sin cambiar de página.</p>
+    <ol class="pasos"><li>Toca <b>Compartir</b>, el cuadrado con una flecha hacia arriba. Si no lo ves, está en el botón de los tres puntos.</li>
+    <li>Baja y elige <b>Añadir a pantalla de inicio</b>.</li><li>Si sale <b>Abrir como app web</b>, déjalo activado. Toca <b>Añadir</b>.</li>
+    <li>Cierra Safari y abre el icono <b>Detectives</b>.</li></ol>
+    <button class="boton oro ancho" id="copiar">Copiar el enlace del equipo</button><p>Cópialo por si la app te lo pide al abrirla.</p>
+    <button class="discreto" id="seguir" style="color:inherit">Seguir en Safari sin instalar</button></section>`;
+  $("#copiar").onclick = async () => { try { await navigator.clipboard.writeText(location.href); toast("Enlace copiado"); } catch { toast("No se ha podido copiar"); } };
+  $("#seguir").onclick = () => { seguirSafari = true; lsSet("gym.sinInstalar", 1); render(); };
+}
+function pedirEnlace() {
+  modal(`<h2>Entrar en el equipo</h2><p>Pega aquí el enlace que os ha mandado el organizador.</p><form id="fenl"><input class="campo-in" id="enl" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Enlace del equipo"><button class="boton oro ancho" style="margin-top:12px">Entrar</button></form><button class="discreto" data-ok>Cancelar</button>`);
+  $("#fenl").onsubmit = e => { e.preventDefault(); if (!unirse($("#enl").value)) toast("Ese enlace no vale. Cópialo entero."); };
+}
+
 // ---------- Bienvenida ----------
 let elegido = null, quienTmp = null;
 function vistaBienvenida() {
@@ -178,7 +196,8 @@ function vistaBienvenida() {
       <div class="quien">
         <button data-q="irene">${NOMBRES.irene}</button><button data-q="julia">${NOMBRES.julia}</button>
         <button class="papa" data-q="papa">Organizador</button>
-      </div></div></section>`;
+      </div>${hayEquipo() ? "" : `<p>Este móvil aún no está conectado con los demás.</p><button class="boton claro ancho" id="unirme">Pegar el enlace del equipo</button>`}</div></section>`;
+    const un = $("#unirme"); if (un) un.onclick = pedirEnlace;
     v.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { quienTmp = b.dataset.q; elegido = S.jugadoras[quienTmp]?.avatar ?? null; vistaBienvenida(); });
     return;
   }
@@ -320,7 +339,7 @@ function iniciarGPS() {
     posicion = [p.coords.latitude, p.coords.longitude]; gpsError = "";
     comprobarCerca(); dibujarYo(); if (ruta() === "mapa" && !hojaPila.length) actualizarListaMapa();
   }, e => {
-    gpsError = e.code === 1 ? "No hay permiso de ubicación. Actívalo en los ajustes del navegador para ver las distancias." : "No encuentro la ubicación ahora mismo.";
+    gpsError = e.code === 1 ? `No hay permiso de ubicación. Actívalo en ${ES_IOS ? "Ajustes > Privacidad y seguridad > Localización > Sitios web de Safari" : "los ajustes del navegador"} para ver las distancias.` : "No encuentro la ubicación ahora mismo.";
     if (ruta() === "mapa") actualizarListaMapa();
   }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
   actualizarListaMapa();
@@ -548,7 +567,11 @@ async function hojaFoto(c, { id }) {
   const full = await leerFotoLocal(id);
   if (!$("#fotoGrande")) return;
   if (full) { const u = URL.createObjectURL(full); $("#fotoGrande").src = u; $("#bajar").href = u; }
-  else $("#notaCalidad").textContent = "Esta foto se hizo con el otro móvil: aquí se ve en tamaño pequeño. La original está en ese móvil.";
+  if (ES_IOS) {
+    const b = full || await (await fetch(f.thumb)).blob(), bj = $("#bajar");
+    if (bj) bj.onclick = e => { e.preventDefault(); guardarImagen(b, "foto-detectives-del-rin.jpg"); };
+  }
+  if (!full && $("#notaCalidad")) $("#notaCalidad").textContent = "Esta foto se hizo con el otro móvil: aquí se ve en tamaño pequeño. La original está en ese móvil.";
   const ir = $("#irReto"); if (ir) ir.onclick = () => abrirReto(f.reto);
   $("#borrarFoto").onclick = () => confirmar("¿Borrar esta foto del álbum de las dos?", "Borrar", () => { store.escribir("fotos", id, null); atrasHoja(); });
 }
@@ -809,8 +832,18 @@ function pintarCartel(cv, img, lema, [, fondo, tinta, texto]) {
   x.font = "700 34px Archivo, sans-serif"; x.fillText("Las Detectives del Rin · Köln", 50, 1296);
   x.save(); x.translate(960, 1310); x.rotate(-.12); x.fillStyle = tinta; x.font = '80px "Permanent Marker", cursive'; x.textAlign = "center"; x.fillText("H.", 0, 0); x.restore();
 }
+// En la app instalada del iPhone las descargas la dejan bloqueada: se usa el menú Compartir
+async function guardarImagen(b, nombre) {
+  const f = new File([b], nombre, { type: b.type || "image/jpeg" });
+  try {
+    if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const u = URL.createObjectURL(b);
+  modal(`<img src="${u}" alt="Imagen para guardar" style="width:100%;display:block"><p>Mantén el dedo sobre la imagen y elige "Guardar en Fotos".</p><button class="boton oro ancho" data-ok>Cerrar</button>`);
+}
 function descargar(cv, nombre, aviso) {
   cv.toBlob(b => {
+    if (ES_IOS) return guardarImagen(b, nombre);
     const a = document.createElement("a"), u = URL.createObjectURL(b); a.href = u; a.download = nombre;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000); toast(aviso);
   }, "image/png");
@@ -875,7 +908,7 @@ function hojaAjustes(c) {
     <div class="caja"><div class="fila">${["irene", "julia"].map(q => `<span class="fila" style="flex-wrap:nowrap">${av(q, 56)}<b>${NOMBRES[q]}</b></span>`).join("")}</div>
     <p style="margin-top:8px">Este móvil: <b>${NOMBRES[yo]}</b></p>
     <p class="estado"><span class="sync ${est}"></span>${txtEstado}${pen ? ` · ${pen} cambio${pen > 1 ? "s" : ""} pendiente${pen > 1 ? "s" : ""}` : ""}</p>
-    <div class="fila">${yo !== "papa" ? `<button class="boton claro" id="cambiarAv">Cambiar mi cara</button>` : ""}<button class="boton claro" id="cambiarQuien">Cambiar de persona</button></div></div>
+    <div class="fila">${yo !== "papa" ? `<button class="boton claro" id="cambiarAv">Cambiar mi cara</button>` : ""}<button class="boton claro" id="cambiarQuien">Cambiar de persona</button>${hayEquipo() ? "" : `<button class="boton claro" id="unirme">Pegar el enlace del equipo</button>`}</div></div>
     <div class="caja"><h3>Cómo funciona</h3><p>Sois un solo equipo. ${est === "local" ? "De momento cada móvil lleva su propia cuenta. " : "Lo que marca una aparece en el móvil de la otra. "}No hay orden ni horario: abrid un lugar cuando estéis allí y haced los retos que queráis. Cuando consigáis un reto, pedid las monedas y el organizador os las dará. Las pistas no restan nada. Con ${k.umbral} monedas llegáis a la caja fuerte, y para abrirla hacen falta los dos móviles.</p></div>`;
   if (yo === "papa") {
     h += `<h2>Organizador</h2>
@@ -894,6 +927,7 @@ function hojaAjustes(c) {
   }
   c.innerHTML = h + `</div>`;
   const ca = $("#cambiarAv"); if (ca) ca.onclick = () => { cerrarHoja(); quienTmp = yo; elegido = avatarDe(yo); perfil = null; lsSet("gym.perfil", null); render(); };
+  const un = c.querySelector("#unirme"); if (un) un.onclick = pedirEnlace;
   $("#cambiarQuien").onclick = () => confirmar("¿Cambiar quién lleva este móvil? El progreso del equipo no se pierde.", "Cambiar", () => { perfil = null; lsSet("gym.perfil", null); cerrarHoja(); });
   if (yo === "papa") {
     $("#guardarCfg").onclick = () => {

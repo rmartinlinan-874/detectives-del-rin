@@ -9,6 +9,14 @@
 <meta name="theme-color" content="#111111">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Detectives">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>
+// iPhone: la app instalada no comparte datos con Safari. Sin manifest, el icono guarda la dirección
+// que está abierta, con el enlace del equipo dentro, y así la app instalada entra sola en el equipo.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) document.querySelector('link[rel="manifest"]').remove();
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="vendor/leaflet.css">

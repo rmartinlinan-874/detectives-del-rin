@@ -245,3 +245,4 @@ textarea.campo-in{min-height:84px}
 .carne-cuerpo p{margin:0 0 4px;font-size:15px;line-height:1.35}
 .carne-frase{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--am);padding:8px 12px}
 .posdata{background:var(--am)}
+.pasos{margin:0;padding-left:1.3em;display:grid;gap:14px;font-size:18px}
