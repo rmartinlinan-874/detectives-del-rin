@@ -870,7 +870,7 @@ $("#monedas").onclick = () => {
 function hojaAjustes(c) {
   const yo = perfil.quien, k = cfg();
   const est = store.estado(), pen = store.pendientes();
-  const txtEstado = { ok: "Sincronizado con el otro móvil", "sin-red": "Sin conexión: todo se guarda en este móvil y se enviará solo", error: "Problema al sincronizar (se reintentará)", local: "Solo en este móvil: la sincronización aún no está activada", conectando: "Conectando…" }[est];
+  const txtEstado = { ok: "Sincronizado con el otro móvil", "sin-red": "Sin conexión: todo se guarda en este móvil y se enviará solo", error: "Problema al sincronizar (se reintentará)", local: "Solo en este móvil: falta abrir una vez el enlace del equipo", conectando: "Conectando…" }[est];
   let h = `<div class="ajustes"><h2>Equipo</h2>
     <div class="caja"><div class="fila">${["irene", "julia"].map(q => `<span class="fila" style="flex-wrap:nowrap">${av(q, 56)}<b>${NOMBRES[q]}</b></span>`).join("")}</div>
     <p style="margin-top:8px">Este móvil: <b>${NOMBRES[yo]}</b></p>

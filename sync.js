@@ -2,22 +2,43 @@
 // Todo se guarda primero en el propio móvil (funciona sin cobertura) y, si hay
 // configuración de Firebase, se comparte con los demás móviles en cuanto hay conexión.
 
-// >>> Pega aquí la configuración de Firebase (Configuración del proyecto > Tus apps) <<<
-export const FIREBASE_CONFIG = null;
+// Configuración pública de Firebase (proyecto "Gymkana Colonia"). No es un secreto: lo que
+// protege los datos son las reglas de Firestore, que solo dejan pasar con la clave del equipo.
+export const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCdlX97K8VCxvb9qfUzFRwTEqU7_x4ygEs",
+  authDomain: "gymkana-colonia.firebaseapp.com",
+  projectId: "gymkana-colonia",
+  storageBucket: "gymkana-colonia.firebasestorage.app",
+  messagingSenderId: "436278996987",
+  appId: "1:436278996987:web:e82957b7e1d0616604255e"
+};
 // La clave del equipo NO va en el código (es público). Llega una sola vez abriendo
 // el enlace privado  .../detectives-del-rin/#equipo-CLAVE  y se queda en el móvil.
 const LS_EQ = "gym.equipo";
+const LS_STATE = "gym.state.v1";
+const LS_OUT = "gym.outbox.v1";
+const RE_EQ = /^#equipo-([a-z0-9]{16,64})$/;
 try {
-  const m = location.hash.match(/^#equipo-([a-z0-9]{16,64})$/);
+  const m = location.hash.match(RE_EQ);
   if (m) { localStorage.setItem(LS_EQ, m[1]); history.replaceState(null, "", "#mapa"); }
+  const eq = localStorage.getItem(LS_EQ);
+  if (eq && localStorage.getItem("gym.unido") !== eq) {
+    // Al entrar en el equipo, lo que se probó antes en este móvil no se mezcla con el juego
+    // de verdad. Solo se conservan los ajustes del organizador (premio, PIN) y las caras.
+    // Va aparte del enlace porque una versión antigua de la web pudo guardar ya la clave.
+    const vale = lsGet(LS_OUT, []).filter(o => o.col === "config" || o.col === "jugadoras");
+    const st = lsGet(LS_STATE, {});
+    lsSet(LS_OUT, vale);
+    lsSet(LS_STATE, { config: st.config || {}, jugadoras: st.jugadoras || {} });
+    localStorage.removeItem("gym.vistos");
+    localStorage.setItem("gym.unido", eq);
+  }
 } catch {}
+addEventListener("hashchange", () => { if (RE_EQ.test(location.hash)) location.reload(); });
 const EQUIPO = (() => { try { return localStorage.getItem(LS_EQ); } catch { return null; } })();
 const COMPARTIR = !!(FIREBASE_CONFIG && EQUIPO);
 
 const COLS = ["hechos", "solicitudes", "fotos", "jugadoras", "config", "predicciones"];
-const LS_STATE = "gym.state.v1";
-const LS_OUT = "gym.outbox.v1";
-
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 
