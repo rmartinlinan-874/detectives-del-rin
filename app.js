@@ -122,6 +122,7 @@ function alCambiar() {
   else if (ruta() === "mapa" && mapa) { pintarCabecera(); actualizarListaMapa(); }
   else render();
   comprobarPredicciones();
+  comprobarPremios();
   comprobarHitos(primeraVez);
   comprobarAlarma();
   primeraVez = false;
@@ -131,10 +132,26 @@ function alCambiar() {
 const pedido = id => (!hecho(id) && S.solicitudes[id] && !S.solicitudes[id].no) ? S.solicitudes[id] : null;
 const rechazado = id => (!hecho(id) && S.solicitudes[id]?.no) ? S.solicitudes[id] : null;
 const pendientes = () => Object.keys(S.solicitudes).filter(id => RETOS[id] && pedido(id)).sort((a, b) => S.solicitudes[a].at - S.solicitudes[b].at);
-function pedir(id, extra) { store.escribir("solicitudes", id, { by: perfil.quien, at: Date.now(), ...extra }); }
+// Cada una escribe su respuesta. "resps" las guarda por separado y "resp" las junta en un texto
+function pedir(id, texto, nota) {
+  const prev = S.solicitudes[id] || {}, vale = !!pedido(id), resps = { ...(prev.resps || {}) };
+  if (texto) resps[perfil.quien] = texto; else delete resps[perfil.quien];
+  const d = { by: vale ? prev.by : perfil.quien, at: vale ? prev.at : Date.now() }, qs = ["irene", "julia"].filter(q => resps[q]);
+  if (qs.length) { d.resps = resps; d.resp = qs.length > 1 ? qs.map(q => `${NOMBRES[q]}: ${resps[q]}`).join(" / ") : resps[qs[0]]; }
+  if (nota || prev.nota) d.nota = nota || prev.nota;
+  store.escribir("solicitudes", id, d);
+}
+// Los retos con solución o con algo que apuntar necesitan respuesta escrita; en los demás es opcional
+const pideRespuesta = r => r.partes.some(p => p.a || p.respuestaLibre);
+function verRespuestas(p) {
+  const qs = ["irene", "julia"].filter(q => p.resps?.[q]);
+  if (qs.length) return qs.map(q => `<p class="resp"><b>${NOMBRES[q]}:</b> ${esc(p.resps[q])}</p>`).join("");
+  return p.resp ? `<p class="resp">${p.by && p.by !== "dos" ? `<b>${NOMBRES[p.by]}:</b> ` : ""}${esc(p.resp)}</p>` : "";
+}
 function conceder(id) {
   const p = S.solicitudes[id] || {}, d = { by: p.by || "dos", at: Date.now() };
   if (p.resp) d.resp = p.resp;
+  if (p.resps) d.resps = p.resps;
   if (p.nota) d.nota = p.nota;
   store.escribir("hechos", id, d);
   if (S.solicitudes[id]) store.escribir("solicitudes", id, null);
@@ -162,7 +179,7 @@ function vistaValidar() {
   $("#view").innerHTML = `<div class="cabeza"><h1>Validar retos</h1><p>${ids.length ? "Ellas dicen que lo han conseguido. Tú decides." : "No hay nada pendiente. También puedes abrir cualquier reto y dar las monedas directamente."}</p></div>
     <div class="grupo">${ids.map(id => { const { r, lugar, grupo } = RETOS[id], p = S.solicitudes[id], fs = Object.values(S.fotos).filter(f => f.reto === id);
       return `<div class="caja"><div class="fila" style="flex-wrap:nowrap">${p.by === "dos" ? "" : av(p.by, 48)}<div><p class="kicker">${esc(lugar ? lugar.nombre : grupo)} · ${esc(hora(p.at))}</p><h3 style="margin:0">${esc(r.titulo)}</h3></div></div>
-        ${p.resp ? `<p><b>Respuesta:</b> ${esc(p.resp)}</p>` : ""}${p.nota ? `<p><b>Nota:</b> ${esc(p.nota)}/10</p>` : ""}
+        <div class="respondido"><b>Lo que han respondido</b>${verRespuestas(p) || `<p>No han escrito nada. Pregúntaselo a ellas.</p>`}</div>${p.nota ? `<p><b>Nota:</b> ${esc(p.nota)}/10</p>` : ""}
         ${r.partes.filter(x => x.a).map(x => `<p style="font-size:15px"><b>Solución (${esc(x.nivel)}):</b> ${esc(x.a)}</p>`).join("")}
         ${fs.length ? `<div class="fotos">${fs.map(f => `<img src="${f.thumb}" alt="Foto del reto">`).join("")}</div>` : ""}
         <button class="boton oro ancho" data-si="${id}" style="margin-top:8px">Dar ${r.c} moneda${r.c > 1 ? "s" : ""}</button>
@@ -441,7 +458,6 @@ function hojaReto(c, { id }) {
       <div class="mini">${p.pista && !desvelado[kp] ? `<button data-pista="${kp}">Pista</button>` : ""}</div>
       ${p.pista && desvelado[kp] ? `<div class="desvela pista">Pista: ${esc(p.pista)}</div>` : ""}
       ${p.a && verA ? `<div class="desvela">Respuesta: ${esc(p.a)}</div>` : ""}
-      ${p.respuestaLibre && !p.a && !r.partes.some(q => q.a) && !h && !pedido(id) && yo !== "papa" ? `<label class="campo" for="resp-${id}">Vuestra respuesta</label><input class="campo-in" id="resp-${id}" value="${esc(b.resp || "")}" autocomplete="off">` : ""}
       ${p.nota && !h && !pedido(id) && yo !== "papa" ? `<label class="campo">Nota del 1 al 10</label><div class="nota">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button data-nota="${n}" class="${b.nota === n ? "sel" : ""}">${n}</button>`).join("")}</div>` : ""}
     </div>`;
   });
@@ -456,16 +472,19 @@ function hojaReto(c, { id }) {
   }
   if (h) {
     const quien = h.by;
-    html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : av("irene", 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : (NOMBRES[quien] || "El equipo")} · ${esc(hora(h.at))}${h.resp ? `<br>Respuesta: ${esc(h.resp)}` : ""}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>
+    html += `<div class="hechopor">${quien && quien !== "dos" ? av(quien, 40) : av("irene", 40)}<span>¡Conseguido! ${quien === "dos" ? "Por las dos" : (NOMBRES[quien] || "El equipo")} · ${esc(hora(h.at))}${h.nota ? `<br>Nota: ${h.nota}/10` : ""}</span></div>${h.resp ? `<div class="respondido"><b>${yo === "papa" ? "Lo que respondieron" : "Lo que respondisteis"}</b>${verRespuestas(h)}</div>` : ""}
       <div class="caja historia"><h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p></div>${lugar ? avisoCaso(lugar.id) : ""}
       ${yo === "papa" ? `<button class="discreto" id="desmarcar">Quitar estas monedas</button>` : ""}`;
   } else if (yo === "papa") {
+    const p = pedido(id);
+    if (p) html += `<div class="respondido"><b>Lo que han respondido</b>${verRespuestas(p) || `<p>No han escrito nada. Pregúntaselo a ellas.</p>`}${p.nota ? `<p><b>Nota:</b> ${esc(p.nota)}/10</p>` : ""}</div>`;
     html += `<div class="conseguido"><button class="boton oro ancho" id="dar">Dar ${r.c} moneda${r.c > 1 ? "s" : ""}</button>${pedido(id) ? `<button class="boton claro ancho" id="nodar" style="margin-top:8px">Todavía no</button>` : ""}</div>`;
   } else {
-    const p = pedido(id), no = rechazado(id);
+    const p = pedido(id), no = rechazado(id), hay = pideRespuesta(r), previa = (p || no)?.resps?.[yo] || "";
+    const campo = `<label class="campo" for="resp-${id}">${hay ? "Tu respuesta" : "Cuéntale cómo ha ido (opcional)"}</label><textarea class="campo-in" id="resp-${id}" maxlength="300" placeholder="${hay ? "El organizador la leerá para daros las monedas" : ""}">${esc(b.resp ?? previa)}</textarea>`;
     if (no) html += `<div class="caja aviso"><b>Todavía no.</b> El organizador quiere que lo intentéis otra vez.</div>`;
-    if (p) html += `<div class="caja historia"><h3>Monedas pedidas</h3><p>Llegarán cuando el organizador lo valide.</p>${p.resp ? `<p>Vuestra respuesta: ${esc(p.resp)}</p>` : ""}</div><button class="boton claro ancho" id="validarAqui">Validar en este móvil con el PIN</button>`;
-    else if (!r.predicciones) html += `${r.partes.some(q => q.a) ? `<label class="campo" for="resp-${id}">Vuestra respuesta</label><textarea class="campo-in" id="resp-${id}" maxlength="300" placeholder="Escribidla o decídsela en persona">${esc(b.resp || "")}</textarea>` : ""}
+    if (p) html += `<div class="caja historia"><h3>Monedas pedidas</h3><p>Llegarán cuando el organizador lo valide.</p>${verRespuestas(p)}</div>${r.predicciones ? "" : `${campo}<button class="boton oro ancho" id="hecho" style="margin:10px 0">${previa ? "Cambiar mi respuesta" : "Añadir mi respuesta"}</button>`}<button class="boton claro ancho" id="validarAqui">Validar en este móvil con el PIN</button>`;
+    else if (!r.predicciones) html += `${campo}
       <div class="conseguido"><button class="boton oro ancho" id="hecho">Conseguido: pedir ${r.c} moneda${r.c > 1 ? "s" : ""}</button></div>`;
   }
   c.innerHTML = html;
@@ -479,11 +498,11 @@ function hojaReto(c, { id }) {
   c.querySelectorAll("[data-foto]").forEach(x => x.onclick = () => abrirHoja({ tipo: "foto", id: x.dataset.foto }));
   const bh = c.querySelector("#hecho");
   if (bh) bh.onclick = () => {
-    const x = borrador[id] || {}, d = {};
-    if (x.resp?.trim()) d.resp = x.resp.trim().slice(0, 300);
-    if (x.nota) d.nota = x.nota;
+    const x = borrador[id] || {}, ya = !!pedido(id), texto = (ri?.value || "").trim().slice(0, 300);
+    if (!texto && (ya || pideRespuesta(r))) { toast("Escribe antes tu respuesta"); ri?.focus(); return; }
+    if (!ya && !x.nota && r.partes.some(q => q.nota)) { toast("Falta la nota del 1 al 10"); return; }
     document.activeElement?.blur(); delete borrador[id];
-    pedir(id, d); vibrar(60); toast("Monedas pedidas");
+    pedir(id, texto, x.nota); vibrar(60); toast(ya ? "Respuesta enviada" : "Monedas pedidas");
   };
   const va = c.querySelector("#validarAqui"); if (va) va.onclick = () => pedirPin(() => conceder(id));
   const da = c.querySelector("#dar"); if (da) da.onclick = () => conceder(id);
@@ -618,6 +637,34 @@ function vistaAleman() {
   $("#view").querySelectorAll("[data-hablar]").forEach(x => x.onclick = () => hablar(x.dataset.hablar));
 }
 
+// ---------- Monedas recién concedidas: salta la historia en los móviles de ellas ----------
+// Espera a que no haya otra ventana abierta ni estén escribiendo (como mucho 20 segundos)
+function cuandoLibre(fn, n = 0) {
+  const escribe = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || "") && n < 40;
+  if (!$("#modal").hidden || !$("#alarma").hidden || escribe) return setTimeout(() => cuandoLibre(fn, n + 1), 500);
+  fn();
+}
+const sinVer = () => Object.keys(S.hechos).filter(id => RETOS[id] && vistos["r-" + id] !== S.hechos[id].at).sort((a, b) => S.hechos[a].at - S.hechos[b].at);
+function comprobarPremios() {
+  if (!perfil || perfil.quien === "papa" || comprobarPremios.t || !sinVer().length) return;
+  comprobarPremios.t = setTimeout(() => cuandoLibre(() => {
+    comprobarPremios.t = null;
+    const ids = perfil && perfil.quien !== "papa" ? sinVer() : []; if (!ids.length) return;
+    // En un móvil que llega tarde con muchos retos hechos solo se enseña el último
+    const id = ids.length > 5 ? ids[ids.length - 1] : ids[0];
+    (ids.length > 5 ? ids : [id]).forEach(k => vistos["r-" + k] = S.hechos[k].at); lsSet("gym.vistos", vistos);
+    const { r, lugar } = RETOS[id], sol = r.partes.filter(p => p.a), msg = lugar && tieneMensaje(lugar.id) && !descifrado(lugar.id);
+    vibrar([60, 60, 120]); lluviaMonedas();
+    modal(`<p class="kicker">¡Reto conseguido!</p><h2>${esc(r.titulo)}</h2><div class="big">+${r.c}</div>
+      <div style="text-align:left">${sol.length ? `<h3>La respuesta</h3>${sol.map(p => `<p>${sol.length > 1 ? `<b>${esc(p.nivel)}:</b> ` : ""}${esc(nt(p.a))}</p>`).join("")}` : ""}
+      ${r.historia ? `<h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p>` : ""}</div>
+      ${msg ? `<button class="boton azul ancho" id="premioH" style="margin-bottom:10px">H. ha dejado un mensaje aquí</button>` : ""}<button class="boton oro ancho" id="premioOk">¡Bien!</button>`);
+    $("#modalCaja").scrollTop = 0;
+    $("#premioOk").onclick = () => { $("#modal").hidden = true; comprobarPremios(); };
+    if (msg) $("#premioH").onclick = () => { $("#modal").hidden = true; abrirHoja({ tipo: "mensaje", id: lugar.id }); comprobarPremios(); };
+  }), 600);
+}
+
 // ---------- Hitos y cofre ----------
 function comprobarHitos(inicial) {
   if (!perfil || perfil.quien === "papa") return;
@@ -629,10 +676,9 @@ function comprobarHitos(inicial) {
   // Al abrir la app con hitos ya pasados (por ejemplo, un móvil nuevo) solo se enseña el último
   const [k, h] = pend[pend.length - 1];
   pend.forEach(([kk]) => vistos[kk] = 1); lsSet("gym.vistos", vistos);
-  if (k === "cofre") { setTimeout(() => abrirHoja({ tipo: "cofre", id: "c" }), inicial ? 300 : 900); return; }
+  if (k === "cofre") { setTimeout(() => cuandoLibre(() => abrirHoja({ tipo: "cofre", id: "c" })), inicial ? 300 : 900); return; }
   const H = G.hitos[h];
-  setTimeout(() => modal(`<div class="big">${h}</div><h2>${esc(H.titulo)}</h2><p>${esc(H.texto)}</p><button class="boton oro ancho" data-ok>¡Seguimos!</button>`), inicial ? 300 : 900);
-  confeti();
+  setTimeout(() => cuandoLibre(() => modal(`<div class="big">${h}</div><h2>${esc(H.titulo)}</h2><p>${esc(H.texto)}</p><button class="boton oro ancho" data-ok>¡Seguimos!</button>`) || confeti()), inicial ? 300 : 900);
 }
 let unMovil = false;
 function hojaCofre(c) {
