@@ -249,3 +249,5 @@ textarea.campo-in{min-height:84px}
 .respondido{background:var(--am);color:var(--n);padding:12px 14px;margin:12px 0}
 .respondido p{margin:.3em 0;font-size:18px;overflow-wrap:anywhere}
 .caja .resp{overflow-wrap:anywhere}
+.gana{display:flex;align-items:center;justify-content:center;gap:10px;font:400 30px/1.1 var(--t);color:var(--rojo);margin-bottom:8px}
+.gana .moneda{width:30px;height:30px}

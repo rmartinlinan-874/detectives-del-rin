@@ -1,6 +1,7 @@
 import { crearStore, guardarFotoLocal, leerFotoLocal, FIREBASE_CONFIG, ES_IOS, INSTALADA, hayEquipo, enlaceEquipo, unirse } from "./sync.js";
 
 const G = window.GYM, AV = window.AVATARES, CASO = window.CASO;
+const VERSION = "10"; // la misma que V en sw.js
 const PIN_INICIAL = "2912"; // se cambia desde el modo organizador
 const RADIO_CERCA = 200; // metros
 const $ = s => document.querySelector(s);
@@ -384,7 +385,8 @@ function comprobarCerca() {
 // ---------- Hoja (lugar y reto) ----------
 let hojaPila = []; // [{tipo:'lugar',id} | {tipo:'reto',id} | {tipo:'foto',id} | {tipo:'ajustes'} ...]
 function abrirHoja(e) { hojaPila.push(e); pintarHoja(); $("#hoja").hidden = false; document.body.style.overflow = "hidden"; }
-function cerrarHoja() { hojaPila = []; $("#hoja").hidden = true; document.body.style.overflow = ""; render(); }
+let hayNueva = false; // versión nueva lista: se carga al cerrar la hoja abierta
+function cerrarHoja() { if (hayNueva) return location.reload(); hojaPila = []; $("#hoja").hidden = true; document.body.style.overflow = ""; render(); }
 function atrasHoja() { hojaPila.pop(); if (!hojaPila.length) cerrarHoja(); else pintarHoja(); }
 $("#hoja").addEventListener("click", e => { if (e.target.closest("[data-cerrar]")) cerrarHoja(); });
 $("#hojaAtras").onclick = atrasHoja;
@@ -654,10 +656,12 @@ function comprobarPremios() {
     const id = ids.length > 5 ? ids[ids.length - 1] : ids[0];
     (ids.length > 5 ? ids : [id]).forEach(k => vistos["r-" + k] = S.hechos[k].at); lsSet("gym.vistos", vistos);
     const { r, lugar } = RETOS[id], sol = r.partes.filter(p => p.a), msg = lugar && tieneMensaje(lugar.id) && !descifrado(lugar.id);
+    // Si con estas monedas se llega a 15, 30 o 40, el aviso va en esta misma ventana
+    const ultimo = !sinVer().length, hito = ultimo ? hitoPend : null; if (hito) { hitoPend = null; confeti(); }
     vibrar([60, 60, 120]); lluviaMonedas();
-    modal(`<p class="kicker">¡Reto conseguido!</p><h2>${esc(r.titulo)}</h2><div class="big">+${r.c}</div>
+    modal(`<div class="gana"><span class="moneda"></span>+${r.c} moneda${r.c > 1 ? "s" : ""}</div><h2>${esc(r.titulo)}</h2>
       <div style="text-align:left">${sol.length ? `<h3>La respuesta</h3>${sol.map(p => `<p>${sol.length > 1 ? `<b>${esc(p.nivel)}:</b> ` : ""}${esc(nt(p.a))}</p>`).join("")}` : ""}
-      ${r.historia ? `<h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p>` : ""}</div>
+      ${r.historia ? `<h3>Lo que no sale en el cartel</h3><p>${esc(r.historia)}</p>` : ""}${hito ? `<div class="respondido"><h3>${esc(hito.titulo)}</h3><p>${esc(hito.texto)}</p></div>` : ""}</div>
       ${msg ? `<button class="boton azul ancho" id="premioH" style="margin-bottom:10px">H. ha dejado un mensaje aquí</button>` : ""}<button class="boton oro ancho" id="premioOk">¡Bien!</button>`);
     $("#modalCaja").scrollTop = 0;
     $("#premioOk").onclick = () => { $("#modal").hidden = true; comprobarPremios(); };
@@ -666,6 +670,7 @@ function comprobarPremios() {
 }
 
 // ---------- Hitos y cofre ----------
+let hitoPend = null;
 function comprobarHitos(inicial) {
   if (!perfil || perfil.quien === "papa") return;
   const c = monedas(), u = cfg().umbral;
@@ -678,6 +683,7 @@ function comprobarHitos(inicial) {
   pend.forEach(([kk]) => vistos[kk] = 1); lsSet("gym.vistos", vistos);
   if (k === "cofre") { setTimeout(() => cuandoLibre(() => abrirHoja({ tipo: "cofre", id: "c" })), inicial ? 300 : 900); return; }
   const H = G.hitos[h];
+  if (sinVer().length) { hitoPend = H; return; }
   setTimeout(() => cuandoLibre(() => modal(`<div class="big">${h}</div><h2>${esc(H.titulo)}</h2><p>${esc(H.texto)}</p><button class="boton oro ancho" data-ok>¡Seguimos!</button>`) || confeti()), inicial ? 300 : 900);
 }
 let unMovil = false;
@@ -976,7 +982,7 @@ function hojaAjustes(c) {
       <p style="font-size:14px;color:var(--gris)">Aquí ves todas las respuestas y las dos mitades de los retos a dos.</p>
       <button class="discreto" id="borrarTodo">Reiniciar la partida</button></div>`;
   }
-  c.innerHTML = h + `</div>`;
+  c.innerHTML = h + `<p style="color:var(--gris);font-size:14px">Versión ${VERSION}</p></div>`;
   const ca = $("#cambiarAv"); if (ca) ca.onclick = () => { cerrarHoja(); quienTmp = yo; elegido = avatarDe(yo); perfil = null; lsSet("gym.perfil", null); render(); };
   const un = c.querySelector("#unirme"); if (un) un.onclick = pedirEnlace;
   $("#cambiarQuien").onclick = () => confirmar("¿Cambiar quién lleva este móvil? El progreso del equipo no se pierde.", "Cambiar", () => { perfil = null; lsSet("gym.perfil", null); cerrarHoja(); });
@@ -1030,7 +1036,13 @@ alCambiar();
 setTimeout(comprobarSenales, 1500); setInterval(comprobarSenales, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(comprobarSenales, 800); });
 if (lsGet("gym.gps", false) && perfil) setTimeout(iniciarGPS, 400);
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if ("serviceWorker" in navigator) addEventListener("load", async () => {
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    // La app instalada puede pasar días sin cerrarse: al volver a ella se busca versión nueva
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  } catch {}
+});
 // Si llega una versión nueva mientras no hay nada abierto, se recarga sola
-if ("serviceWorker" in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!hojaPila.length) location.reload(); });
+if ("serviceWorker" in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (hojaPila.length || !$("#modal").hidden) hayNueva = true; else location.reload(); });
 window.__gym = { store, RETOS, TOTAL, FIREBASE_CONFIG };
