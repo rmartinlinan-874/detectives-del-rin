@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Audioguía de la catedral</title>
+<meta name="description" content="Seis audios cortos para recorrer la catedral de Colonia.">
+<meta name="theme-color" content="#111111">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../styles.css">
+<style>
+header{background:var(--n);color:var(--b);padding:calc(20px + var(--sup)) 16px 18px}
+header h1{font-size:36px;margin:0 0 6px}header p{margin:0}
+main{max-width:640px;margin:0 auto;padding:16px 16px calc(24px + var(--inf))}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+li{display:flex;gap:14px;background:var(--b);border:2px solid var(--n);padding:14px}
+li>div{flex:1}li h2{font-size:23px;margin:0 0 4px}li p{margin:0 0 10px;color:var(--gris)}
+.n{font:400 38px/1 var(--t);color:var(--rojo);width:26px;flex:none}
+audio{display:block;width:100%}
+</style>
+</head>
+<body>
+<header><h1>Audioguía de la catedral</h1><p>Tocad el audio al llegar a cada parada. Mejor con auriculares.</p></header>
+<main><ol>
+<li><span class="n" aria-hidden="true">1</span><div><h2>La nave central</h2><p>En el centro del pasillo, mirando al altar.</p>
+<audio controls preload="none" src="1-nave-central.mp3" aria-label="Parada 1: La nave central"></audio></div></li>
+<li><span class="n" aria-hidden="true">2</span><div><h2>La Cruz de Gero</h2><p>A la izquierda del altar mayor.</p>
+<audio controls preload="none" src="2-cruz-de-gero.mp3" aria-label="Parada 2: La Cruz de Gero"></audio></div></li>
+<li><span class="n" aria-hidden="true">3</span><div><h2>El cofre de los Reyes Magos</h2><p>Detrás del altar mayor.</p>
+<audio controls preload="none" src="3-reyes-magos.mp3" aria-label="Parada 3: El cofre de los Reyes Magos"></audio></div></li>
+<li><span class="n" aria-hidden="true">4</span><div><h2>El retablo de Lochner</h2><p>En la capilla a la derecha del altar.</p>
+<audio controls preload="none" src="4-retablo-de-lochner.mp3" aria-label="Parada 4: El retablo de Lochner"></audio></div></li>
+<li><span class="n" aria-hidden="true">5</span><div><h2>La Virgen de Milán</h2><p>Seguramente junto al retablo. Si no la veis, preguntad por la «Mailänder Madonna».</p>
+<audio controls preload="none" src="5-virgen-de-milan.mp3" aria-label="Parada 5: La Virgen de Milán"></audio></div></li>
+<li><span class="n" aria-hidden="true">6</span><div><h2>La vidriera de Richter</h2><p>Antes de escucharla, haced el reto «La ventana de píxeles».</p>
+<audio controls preload="none" src="6-vidriera-de-richter.mp3" aria-label="Parada 6: La vidriera de Richter"></audio></div></li>
+</ol></main>
+<script>
+// Al empezar un audio se paran los demás.
+document.addEventListener("play", e => document.querySelectorAll("audio").forEach(a => { if (a !== e.target) a.pause(); }), true);
+</script>
+</body>
+</html>
